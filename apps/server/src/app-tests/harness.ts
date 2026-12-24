@@ -66,8 +66,11 @@ type State = {
   keyAccepted: boolean | null;
   /** OpenRouter refuses the users' own keys during the answer. */
   ownKeyRefused: boolean;
-  /** Tool calls the fast model makes before it answers, one per call, in order: as a model deciding to use the canvas. */
-  scriptedCalls: { toolName: string; input: unknown }[];
+  /**
+   * Tool calls the fast model makes before it answers, one per call, in order: as a model deciding to use the canvas.
+   * `streamed`: its input comes in pieces first, as OpenRouter sends it.
+   */
+  scriptedCalls: { toolName: string; input: unknown; streamed?: boolean }[];
   /** While set, the answering models wait for it before they write: an answer still being written. */
   answerHeld: Promise<void> | null;
   /** What the fake document reader finds in the next PDF; `null`: the PDF is broken; an error: what it throws. */
@@ -139,17 +142,21 @@ function answeringModel(cost: number) {
         options.toolChoice?.type === 'required'
           ? { toolName: 'web_search', input: { query: 'prix gazole France', recent: true } }
           : state.scriptedCalls.shift();
+      const toolCallId = `call-${crypto.randomUUID()}`;
+      const input = JSON.stringify(scripted?.input);
       return {
         stream: simulateReadableStream({
           chunks: [
             ...(scripted
               ? [
-                  {
-                    type: 'tool-call' as const,
-                    toolCallId: `call-${crypto.randomUUID()}`,
-                    toolName: scripted.toolName,
-                    input: JSON.stringify(scripted.input),
-                  },
+                  ...(scripted.streamed
+                    ? [
+                        { type: 'tool-input-start' as const, id: toolCallId, toolName: scripted.toolName },
+                        { type: 'tool-input-delta' as const, id: toolCallId, delta: input },
+                        { type: 'tool-input-end' as const, id: toolCallId },
+                      ]
+                    : []),
+                  { type: 'tool-call' as const, toolCallId, toolName: scripted.toolName, input },
                 ]
               : [
                   { type: 'text-start' as const, id: 't1' },

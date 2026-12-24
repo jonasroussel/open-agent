@@ -13,6 +13,7 @@ import {
   type PersonDto,
   type RememberMessageResponse,
   type DataModel,
+  type SaveSurfaceStateBody,
 } from '@open-agent/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -130,7 +131,7 @@ export function useConversation(chat: Chat<ChatMessage>): Conversation {
   const saveSurface = async (messageId: string, toolCallId: string, dataModel: DataModel) => {
     const result = await api(apiPath(API_ROUTES.surfaceState, { conversationId: chat.id, messageId, toolCallId }), {
       method: 'PUT',
-      body: { dataModel },
+      body: { dataModel } satisfies SaveSurfaceStateBody,
       keepalive: true,
     });
     if (!result.ok) return false;

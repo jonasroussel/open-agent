@@ -71,21 +71,31 @@ const image = z.strictObject({
   url: z.string().regex(/^\/api\/files\/[\w-]+$/, "must be one of the app's files: /api/files/<id>"),
   alt: z.string().optional(),
 });
-const checklist = z.strictObject({
-  id,
-  component: z.literal('Checklist'),
-  items: z.array(z.strictObject({ id, label })).min(1),
-  /** An object: item id → `true` when ticked. */
-  checked: A2uiBindingSchema,
-});
-const choiceChips = z.strictObject({
-  id,
-  component: z.literal('ChoiceChips'),
-  options: z.array(z.strictObject({ value: z.string().min(1), label })).min(1),
-  multiple: z.boolean().optional(),
-  /** A string, or an array of strings when `multiple`. */
-  value: A2uiBindingSchema,
-});
+const checklist = z
+  .strictObject({
+    id,
+    component: z.literal('Checklist'),
+    items: z.array(z.strictObject({ id, label })).min(1),
+    /** An object: item id → `true` when ticked. */
+    checked: A2uiBindingSchema,
+  })
+  .refine((value) => new Set(value.items.map((item) => item.id)).size === value.items.length, {
+    message: 'every item needs its own id: items with the same id are ticked together',
+    path: ['items'],
+  });
+const choiceChips = z
+  .strictObject({
+    id,
+    component: z.literal('ChoiceChips'),
+    options: z.array(z.strictObject({ value: z.string().min(1), label })).min(1),
+    multiple: z.boolean().optional(),
+    /** A string, or an array of strings when `multiple`. */
+    value: A2uiBindingSchema,
+  })
+  .refine((value) => new Set(value.options.map((option) => option.value)).size === value.options.length, {
+    message: 'every option needs its own value: options with the same value are chosen together',
+    path: ['options'],
+  });
 const textField = z.strictObject({
   id,
   component: z.literal('TextField'),
@@ -333,6 +343,11 @@ function structureErrors(components: readonly A2uiComponent[], purpose: SurfaceP
     if (component.component !== 'Button') continue;
     if (purpose === 'ask' && !component.action) {
       errors.push(`Button "${component.id}" must answer the question with "action": { "event": { "name" } }.`);
+    }
+    if (purpose === 'ask' && component.action?.event.name === ASK_REPLY_EVENT) {
+      errors.push(
+        `Button "${component.id}" uses the event name "${ASK_REPLY_EVENT}", kept for answers typed in the composer: pick another name.`,
+      );
     }
     if (purpose === 'show' && !component.message) {
       errors.push(`Button "${component.id}" must send a "message"; events only answer a question (ask).`);

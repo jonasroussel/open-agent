@@ -1,7 +1,7 @@
 import type { PersonDto } from '@open-agent/shared';
 
 import type { ChatMessage, Conversation } from './conversation.ts';
-import { isWaitingForAnswer } from './questions.ts';
+import { answerOf, isWaitingForAnswer } from './questions.ts';
 
 export type MemberStatus = 'invited' | 'member';
 
@@ -40,7 +40,10 @@ const sameIds = (a: readonly string[], b: readonly string[]) =>
 
 type Part = ChatMessage['parts'][number];
 
-/** The saved message, with only the answers to its pending questions taken from the sent copy: nothing else in it. */
+/**
+ * The saved message, with only the answers to its pending questions taken from the sent copy, cleaned to what an answer
+ * holds: nothing else in it.
+ */
 function withAnswersFrom(saved: ChatMessage, sent: ChatMessage): ChatMessage {
   const answers = new Map(
     sent.parts.flatMap((part) =>
@@ -50,8 +53,8 @@ function withAnswersFrom(saved: ChatMessage, sent: ChatMessage): ChatMessage {
   return {
     ...saved,
     parts: saved.parts.map((part): Part => {
-      if (part.type !== 'tool-ask' || part.state !== 'input-available') return part;
-      const output = answers.get(part.toolCallId);
+      if (part.type !== 'tool-ask' || part.state !== 'input-available' || !answers.has(part.toolCallId)) return part;
+      const output = answerOf(part.input, answers.get(part.toolCallId));
       return output
         ? { type: part.type, toolCallId: part.toolCallId, state: 'output-available', input: part.input, output }
         : part;

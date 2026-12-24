@@ -107,19 +107,24 @@ const eventsOf = (input: AskInput) =>
   );
 
 /**
- * An answer the server takes: `null`, one of the question's events with its context, or the text typed instead
- * (`ASK_REPLY_EVENT`), never longer than `MAX_ASK_ANSWER_LENGTH`.
+ * An answer the server takes, cleaned to `{ action }`: `null`, one of the question's events with its context, or the
+ * text typed instead (`ASK_REPLY_EVENT`), never longer than `MAX_ASK_ANSWER_LENGTH`. A context of empty strings only
+ * (nothing chosen, nothing typed) is no answer. `null`: not an answer.
  */
-function isAnswer(input: AskInput, output: unknown): boolean {
-  if (typeof output !== 'object' || output === null || !('action' in output)) return false;
+export function answerOf(input: AskInput, output: unknown): AskOutput | null {
+  if (typeof output !== 'object' || output === null || !('action' in output)) return null;
   const { action } = output as { action: unknown };
-  if (action === null) return true;
-  if (typeof action !== 'object') return false;
+  if (action === null) return { action: null };
+  if (typeof action !== 'object') return null;
   const { name, context } = action as Record<string, unknown>;
-  if (typeof name !== 'string' || !dataModelIsValid(context)) return false;
-  if (JSON.stringify(context).length > MAX_ASK_ANSWER_LENGTH) return false;
-  if (name === ASK_REPLY_EVENT) return typeof context.text === 'string' && context.text.trim() !== '';
-  return eventsOf(input).includes(name);
+  if (typeof name !== 'string' || !dataModelIsValid(context)) return null;
+  if (JSON.stringify(context).length > MAX_ASK_ANSWER_LENGTH) return null;
+  const values = Object.values(context);
+  if (values.length > 0 && values.every((value) => typeof value === 'string' && value.trim() === '')) return null;
+  if (name === ASK_REPLY_EVENT) {
+    return typeof context.text === 'string' && context.text.trim() !== '' ? { action: { name, context } } : null;
+  }
+  return eventsOf(input).includes(name) ? { action: { name, context } } : null;
 }
 
 /** Whether the message already asked the user something: one round of questions per answer, never more. */
@@ -132,14 +137,17 @@ export function isWaitingForAnswer(message: ChatMessage): boolean {
   return message.parts.some((part) => isQuestion(part) && part.state === 'input-available');
 }
 
-/** The history ends with the user's answers to every question of the assistant's last message: it goes on there. */
+/**
+ * The history ends with the user's answers to every question of the assistant's last message: it goes on there. A
+ * question its schema refused (`output-error`) was never shown, so it waits for no answer.
+ */
 export function answersQuestions(history: readonly ChatMessage[]): boolean {
   const last = history.at(-1);
   if (last?.role !== 'assistant') return false;
-  const questions = last.parts.filter(isQuestion);
+  const questions = last.parts.filter(isQuestion).filter((part) => part.state !== 'output-error');
   return (
     questions.length > 0 &&
-    questions.every((part) => part.state === 'output-available' && isAnswer(part.input, part.output))
+    questions.every((part) => part.state === 'output-available' && answerOf(part.input, part.output) !== null)
   );
 }
 

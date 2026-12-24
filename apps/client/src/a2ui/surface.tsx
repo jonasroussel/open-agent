@@ -366,7 +366,12 @@ function SurfaceButton({ component, context }: { component: A2uiComponentOf<'But
   const event = component.action?.event;
   let press: (() => void) | null = null;
   if (event && onAction) {
-    press = () => onAction({ name: event.name, context: objectOf(resolveBindings(event.context ?? {}, dataModel)) });
+    const answer = objectOf(resolveBindings(event.context ?? {}, dataModel));
+    const values = Object.values(answer);
+    // Nothing chosen and nothing typed: no answer to send yet.
+    if (values.length === 0 || !values.every(isBlank)) {
+      press = () => onAction({ name: event.name, context: answer });
+    }
   } else if (component.message && onSend) {
     const { message } = component;
     press = () => onSend(message);
@@ -383,6 +388,15 @@ function SurfaceButton({ component, context }: { component: A2uiComponentOf<'But
       {component.label}
     </Button>
   );
+}
+
+/** Null, a blank string, or a list or object holding nothing else (unticked boxes, no chip chosen). */
+function isBlank(value: JsonValue): boolean {
+  if (value === null || value === false) return true;
+  if (typeof value === 'string') return !value.trim();
+  if (Array.isArray(value)) return value.every(isBlank);
+  if (typeof value === 'object') return Object.values(value).every(isBlank);
+  return false;
 }
 
 /** A tool the model used: pulsing while it runs, its link once done. */

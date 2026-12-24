@@ -366,6 +366,49 @@ describe('questions to the user', () => {
     const { messages } = await open(cookie, CONVERSATION);
     expect(textOfMessage(messages[1]!)).toBe(ANSWER);
   });
+
+  test('a question asked again after its schema refused it is answered, and the refused one never breaks the analysis', async () => {
+    const cookie = await signIn(ADMIN);
+    const broken = { question: 'Mer ou montagne ?' };
+    // Streamed, as OpenRouter sends it: the refused call stays an `ask` part.
+    state.scriptedCalls = [
+      { toolName: 'ask', input: broken, streamed: true },
+      { toolName: 'ask', input: SEA_OR_MOUNTAIN },
+    ];
+    await chat(cookie, CONVERSATION, [userMessage('m1', 'Propose-moi un week-end.')]);
+    const asked = (await open(cookie, CONVERSATION)).messages;
+    expect(questionsOf(asked[1]!).map((part) => part.state)).toEqual(['output-error', 'input-available']);
+
+    expect((await chat(cookie, CONVERSATION, answered(asked, SEA))).status).toBe(200);
+    const done = (await open(cookie, CONVERSATION)).messages;
+    expect(questionsOf(done[1]!).map((part) => part.state)).toEqual(['output-error', 'output-available']);
+    expect(textOfMessage(done[1]!)).toBe(ANSWER);
+
+    const next = [...done, userMessage('m3', 'Et pour dormir ?')];
+    expect((await chat(cookie, CONVERSATION, next)).status).toBe(200);
+    expect(prePasses().at(-1)).toContain('[Question posée : Mer ou montagne ?] [Réponse : Mer]');
+  });
+
+  test('only the answer is kept from what the client sends, and an answer with nothing chosen or typed is refused', async () => {
+    const cookie = await signIn(ADMIN);
+    state.analysis = plainAnalysis({ clarifyingQuestion: 'Chez quel opérateur êtes-vous ?' });
+    await chat(cookie, CONVERSATION, [userMessage('m1', 'Résilie mon abonnement.')]);
+    const asked = (await open(cookie, CONVERSATION)).messages;
+
+    expect((await chat(cookie, CONVERSATION, answered(asked, ' '))).status).toBe(400);
+
+    const reply = answered(asked, 'SFR');
+    const padded = reply[1]!.parts.map((part) =>
+      part.type === 'tool-ask' && part.state === 'output-available'
+        ? { ...part, output: { ...part.output, extra: 'x'.repeat(100), action: { ...part.output.action!, more: 1 } } }
+        : part,
+    );
+    expect((await chat(cookie, CONVERSATION, [reply[0]!, { ...reply[1]!, parts: padded }])).status).toBe(200);
+    const done = (await open(cookie, CONVERSATION)).messages;
+    expect(questionsOf(done[1]!).map((part) => part.output)).toEqual([
+      { action: { name: 'send', context: { answer: 'SFR' } } },
+    ]);
+  });
 });
 
 describe('pre-analysis', () => {

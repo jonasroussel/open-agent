@@ -99,6 +99,21 @@ describe('validateSurface', () => {
     );
   });
 
+  test('items and options are the keys of the state: two with the same one are refused', () => {
+    const items = [
+      { id: 'eggs', label: 'Œufs' },
+      { id: 'eggs', label: 'Œufs bio' },
+    ];
+    const twice = withComponents([{ id: 'root', component: 'Checklist', items, checked: { '@path': '/checked' } }]);
+    expect(errorOf(twice)).toContain('components[0] "root": items: every item needs its own id');
+    const options = [
+      { value: 'sea', label: 'Mer' },
+      { value: 'sea', label: 'Océan' },
+    ];
+    const chips = withComponents([{ id: 'root', component: 'ChoiceChips', options, value: { '@path': '/choice' } }]);
+    expect(errorOf(chips)).toContain('components[0] "root": options: every option needs its own value');
+  });
+
   test('a question answers with events and may hold a text field; a shown surface sends messages', () => {
     const question = {
       components: [
@@ -116,6 +131,17 @@ describe('validateSurface', () => {
     expect(validateSurface(question, 'ask')).toEqual({ ok: true });
     expect(errorOf(question, 'show')).toContain('unknown component "TextField"');
     expect(errorOf(SHOPPING, 'ask')).toContain('must answer the question');
+  });
+
+  test('a question may not use the event kept for typed answers', () => {
+    const question = {
+      components: [
+        { id: 'root', component: 'Column', children: ['q', 'yes'] },
+        { id: 'q', component: 'Text', text: 'On y va ?' },
+        { id: 'yes', component: 'Button', label: 'Oui', action: { event: { name: 'reply' } } },
+      ],
+    };
+    expect(errorOf(question, 'ask')).toContain('Button "yes" uses the event name "reply"');
   });
 });
 

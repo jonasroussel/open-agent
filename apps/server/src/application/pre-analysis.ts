@@ -157,7 +157,9 @@ export function textOf(message: ChatMessage): string {
   return message.parts
     .flatMap((part) => {
       if (part.type === 'text') return [part.text];
-      if (part.type !== 'tool-ask' || part.state === 'input-streaming' || !part.input) return [];
+      // An errored question holds the input its schema refused: it may not even be a surface.
+      if (part.type !== 'tool-ask' || part.state === 'input-streaming' || part.state === 'output-error') return [];
+      if (!part.input) return [];
       const question = questionTextOf(part.input);
       const answer = part.state === 'output-available' ? answerTextOf(part.input, part.output) : null;
       return [answer ? `[Question posée : ${question}] [Réponse : ${answer}]` : `[Question posée : ${question}]`];

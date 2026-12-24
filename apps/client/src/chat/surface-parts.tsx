@@ -49,9 +49,13 @@ export function ShowUi({
   const [draft, setDraft] = useState<DataModel | null>(null);
   const [failed, setFailed] = useState(false);
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; dataModel: DataModel } | null>(null);
+  // The last save sent, so a button waits for it: the model answers from the saved state.
+  const saving = useRef<Promise<void> | null>(null);
   const save = useRef(onSave);
+  const send = useRef(onSend);
   useEffect(() => {
     save.current = onSave;
+    send.current = onSend;
   });
   // Leaving the page (or the conversation) still saves the last change.
   useEffect(
@@ -77,20 +81,36 @@ export function ShowUi({
     );
   }
 
+  const persist = (dataModel: DataModel) => {
+    const promise = onSave(messageId, part.toolCallId, dataModel).then((saved) => {
+      // A later change is on its way: it decides what shows.
+      if (pending.current) return;
+      setDraft(null);
+      setFailed(!saved);
+    });
+    saving.current = promise;
+  };
+
   const change = (dataModel: DataModel) => {
     setDraft(dataModel);
     setFailed(false);
     if (pending.current) clearTimeout(pending.current.timer);
     const timer = setTimeout(() => {
       pending.current = null;
-      void onSave(messageId, part.toolCallId, dataModel).then((saved) => {
-        // A later change is on its way: it decides what shows.
-        if (pending.current) return;
-        setDraft(null);
-        setFailed(!saved);
-      });
+      persist(dataModel);
     }, SAVE_DELAY_MS);
     pending.current = { timer, dataModel };
+  };
+
+  const sendSaved = (text: string) => {
+    const last = pending.current;
+    if (last) {
+      clearTimeout(last.timer);
+      pending.current = null;
+      persist(last.dataModel);
+    }
+    const sent = () => send.current?.(text);
+    void (saving.current ?? Promise.resolve()).then(sent, sent);
   };
 
   return (
@@ -101,7 +121,7 @@ export function ShowUi({
         purpose='show'
         readOnly={streaming}
         onChange={change}
-        onSend={onSend}
+        onSend={onSend && sendSaved}
       />
       {failed && <p className='text-destructive text-sm'>{t('a2ui.saveFailed')}</p>}
     </div>

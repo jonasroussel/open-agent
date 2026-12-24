@@ -136,6 +136,30 @@ describe('surface state', () => {
     const askId = 'toolCallId' in part ? part.toolCallId : '';
     expect((await saveState(admin, asked.id, askId, { answer: '4' })).status).toBe(400);
   });
+
+  test('a state saved while an answer is being written survives that answer', async () => {
+    const cookie = await signIn(ADMIN);
+    const { messageId, toolCallId } = await withShoppingList(cookie);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    state.answerHeld = promise;
+    const history = [...(await open(cookie, CONVERSATION)).messages, userMessage('m3', 'Il manque quoi ?')];
+    const answering = await call('/api/chat', {
+      method: 'POST',
+      body: { id: CONVERSATION, messages: history },
+      cookie,
+    });
+
+    const ticked = { checked: { eggs: true, milk: true } };
+    expect((await saveState(cookie, messageId, toolCallId, ticked)).status).toBe(204);
+    resolve();
+    await answering.text();
+
+    const { messages } = await open(cookie, CONVERSATION);
+    expect(messages).toHaveLength(4);
+    expect(messages[1]!.parts).toContainEqual(
+      expect.objectContaining({ type: 'tool-show_ui', output: { dataModel: ticked } }),
+    );
+  });
 });
 
 describe('questions in a shared conversation', () => {
