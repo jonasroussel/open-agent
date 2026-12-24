@@ -93,7 +93,7 @@ function PersonModels({ user, models }: { user: AdminUserDto; models: ModelInfoD
       {picking ? (
         <>
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
-            <Button variant='outline' size='sm' disabled={saving} onClick={() => show(null)}>
+            <Button variant='outline' size='lg' disabled={saving} onClick={() => show(null)}>
               <ArrowLeft />
               {t('admin.backToModels')}
             </Button>
@@ -114,21 +114,22 @@ function PersonModels({ user, models }: { user: AdminUserDto; models: ModelInfoD
           {error && <AlertMessage text={t(`errors.${error}`)} />}
           <ul className='min-w-0 divide-y rounded-lg border'>
             {PERSONAL_MODEL_ROLES.map((role) => {
-              const modelId = user.models[role];
-              const info = models?.find((model) => model.id === modelId);
+              const choice = user.models[role];
+              const shownId = choice ?? settings.data?.models[role];
+              const info = models?.find((model) => model.id === shownId);
               return (
                 <li key={role} className='grid gap-2 px-4 py-3'>
                   <span className='font-medium'>{t(`settings.role.${role}`)}</span>
-                  {modelId === null && <span className='text-muted-foreground'>{t('admin.followsGeneral')}</span>}
-                  <span className='truncate font-mono text-xs'>{modelId ?? settings.data?.models[role]}</span>
+                  {choice === null && <span className='text-muted-foreground'>{t('admin.followsGeneral')}</span>}
+                  <span className='truncate font-mono text-xs'>{shownId}</span>
                   {info && <span className='text-muted-foreground text-xs'>{price(info)}</span>}
                   {isChoiceUnavailable(user, role, models) && <AlertMessage text={t('admin.modelGone')} />}
                   <div className='flex flex-wrap gap-2'>
-                    <Button variant='outline' disabled={saving} onClick={() => show(role)}>
+                    <Button variant='outline' size='lg' disabled={saving} onClick={() => show(role)}>
                       {t('settings.change')}
                     </Button>
-                    {modelId !== null && (
-                      <Button variant='ghost' disabled={saving} onClick={() => void save(role, null)}>
+                    {choice !== null && (
+                      <Button variant='ghost' size='lg' disabled={saving} onClick={() => void save(role, null)}>
                         <RotateCcw />
                         {t('admin.backToGeneral')}
                       </Button>

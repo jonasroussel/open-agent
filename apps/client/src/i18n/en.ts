@@ -234,7 +234,7 @@ export const en = {
     title: 'Settings',
     models: 'Models',
     modelsDescription:
-      'Which OpenRouter model each kind of call uses. A change applies to the next message, for everyone without a model chosen for them.',
+      'Which OpenRouter model each kind of call uses. A change applies to the next message, except for people with a model chosen for that role.',
     role: {
       fast: 'Everyday answers',
       reasoning: 'Answers that need thinking',
@@ -383,7 +383,7 @@ export const en = {
     },
     adminBadge: 'Admin',
     ownKeyBadge: 'Own key',
-    ownModelBadge: 'Chosen model',
+    ownModelBadge: 'Dedicated model',
     modelGoneBadge: 'Model unavailable',
     you: 'You',
     lastSignIn: 'Last sign-in: {{date}}',

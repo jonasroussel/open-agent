@@ -249,7 +249,7 @@ export const fr: Translation = {
     title: 'Réglages',
     models: 'Modèles',
     modelsDescription:
-      'Le modèle OpenRouter utilisé pour chaque type d’appel. Un changement compte dès le message suivant, pour tous ceux qui n’ont pas de modèle choisi pour eux.',
+      'Le modèle OpenRouter utilisé pour chaque type d’appel. Un changement compte dès le message suivant, sauf pour les personnes qui ont un modèle choisi pour ce rôle.',
     role: {
       fast: 'Réponses courantes',
       reasoning: 'Réponses avec réflexion',
@@ -400,7 +400,7 @@ export const fr: Translation = {
     },
     adminBadge: 'Admin',
     ownKeyBadge: 'Sa propre clé',
-    ownModelBadge: 'Modèle choisi',
+    ownModelBadge: 'Modèle dédié',
     modelGoneBadge: 'Modèle indisponible',
     you: 'Vous',
     lastSignIn: 'Dernière connexion : {{date}}',
