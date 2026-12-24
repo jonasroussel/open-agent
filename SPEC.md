@@ -526,7 +526,7 @@ computer (hidden below the `md` breakpoint).
 - **Thinking:** one rule in `Models`, for the roles and the comparison's pick: the reasoning role thinks `medium` when
   the model can reason; otherwise thinking is off, or `low` when the model cannot turn it off (OpenRouter's
   `reasoning.mandatory`, as Gemini 4: efforts `low` to `xhigh` only). When the model list cannot be reached, the
-  capabilities are empty and each role keeps its usual setting (fast and background off, reasoning `medium`).
+  capabilities are empty: reasoning `medium`, fast `low` (its default model cannot turn thinking off), background off.
 - **Model list:** OpenRouter's `/models`, kept an hour; past the hour the old list answers at once while a new one
   loads in the background (it is read at every model call).
 - **Default models** (measured 2026-11-21): fast `google/gemini-4-hydrogen` (1.5 $ / 7.5 $ per million tokens, 1M

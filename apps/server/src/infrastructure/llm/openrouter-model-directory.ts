@@ -5,6 +5,8 @@ import type { ModelDirectory, ModelInfo } from '../../application/ports/model-ca
 const MODELS_URL = 'https://openrouter.ai/api/v1/models';
 /** The list changes a few times a day at most. */
 const CACHE_MS = 60 * 60 * 1000;
+/** With no list yet, a failed load is answered again for this long: each answer looks its models up several times. */
+const FAILURE_MS = 60 * 1000;
 
 type OpenRouterModel = {
   id: string;
@@ -19,12 +21,18 @@ type OpenRouterModel = {
 export class OpenRouterModelDirectory implements ModelDirectory {
   #cache: { at: number; models: ModelInfo[] } | null = null;
   #loading: Promise<ModelInfo[]> | null = null;
+  #failure: { at: number; error: unknown } | null = null;
 
   async list(): Promise<ModelInfo[]> {
     const cache = this.#cache;
     if (cache && Date.now() - cache.at < CACHE_MS) return cache.models;
+    const failure = this.#failure;
+    if (!cache && failure && Date.now() - failure.at < FAILURE_MS) throw failure.error;
     if (!this.#loading) {
       this.#loading = this.#load().finally(() => (this.#loading = null));
+      this.#loading.catch((error) => {
+        this.#failure = { at: Date.now(), error };
+      });
       if (cache) this.#loading.catch((error) => console.error('Refreshing the models failed:', error));
     }
     // Every answer looks its model up: past the hour the old list answers at once while the new one loads.

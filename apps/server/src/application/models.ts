@@ -55,12 +55,14 @@ export class Models {
   /**
    * The reasoning role thinks when the model can; the others answer without thinking, or as little as the model
    * allows when its thinking cannot be turned off (OpenRouter refuses the call otherwise). Unknown capabilities (the
-   * provider's list cannot be reached): the role's usual setting.
+   * provider's list cannot be reached): the reasoning role thinks, the fast one as little as allowed, since its default
+   * model cannot turn thinking off, and the others not at all.
    */
   static #thinking(role: ModelRole, capabilities: readonly ModelCapability[]): Thinking {
     const known = capabilities.length > 0;
     if (role === 'reasoning' && (!known || capabilities.includes('reasoning'))) return 'medium';
-    if (known && !capabilities.includes('thinking_off')) return 'low';
+    if (!known) return role === 'fast' ? 'low' : 'off';
+    if (!capabilities.includes('thinking_off')) return 'low';
     return 'off';
   }
 
