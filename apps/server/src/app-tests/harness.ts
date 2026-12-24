@@ -460,6 +460,9 @@ export async function invite(adminCookie: string, email: string): Promise<Invite
   return (await response.json()) as InviteUserResponse;
 }
 
+export const setPersonalModel = (cookie: string, userId: number, role: string, modelId: unknown) =>
+  call(`/api/admin/users/${userId}/models/${role}`, { method: 'PUT', body: { modelId }, cookie });
+
 export async function errorOf(response: Response): Promise<ApiError['error']> {
   return ((await response.json()) as ApiError).error;
 }

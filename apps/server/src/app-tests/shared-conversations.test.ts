@@ -37,6 +37,7 @@ import {
   saveArtifact,
   quotaOf,
   rulesOf,
+  setPersonalModel,
   noticeOf,
   state,
   useApp,
@@ -90,6 +91,26 @@ describe('shared conversations', () => {
 
     const found = (await (await call('/api/search?q=propriétaire', { cookie: marie })).json()) as SearchResponse;
     expect(found.results.map((result) => result.conversation.id)).toEqual([CONVERSATION]);
+  });
+
+  test("each message is answered with its sender's model", async () => {
+    const { admin, marie, marieId } = await sharedWithMarie();
+    expect((await setPersonalModel(admin, marieId, 'fast', 'vendor/newer-model')).status).toBe(200);
+    await say(marie, userMessage('m3', 'Et le propriétaire ?'));
+    await say(admin, userMessage('m5', 'Je l’appelle.'));
+
+    const adminId = (await open(admin, CONVERSATION)).conversation.sharing!.owner.id;
+    const answers = await state
+      .database('usage_events')
+      .where({ purpose: 'answer' })
+      .orderBy('id')
+      .select('user_id', 'model');
+    // The first one is the admin's question from before sharing.
+    expect(answers).toEqual([
+      { user_id: adminId, model: 'fast-model' },
+      { user_id: marieId, model: 'vendor/newer-model' },
+      { user_id: adminId, model: 'fast-model' },
+    ]);
   });
 
   test('one answer at a time: the others see whose message it answers, and an outdated copy is refused', async () => {

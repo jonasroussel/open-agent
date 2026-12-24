@@ -23,6 +23,7 @@ import {
   plainAnalysis,
   quotaOf,
   rulesOf,
+  setPersonalModel,
   state,
   useApp,
 } from './harness.ts';
@@ -40,9 +41,6 @@ async function settingsOf(cookie: string): Promise<AdminSettingsResponse> {
 /** How much the model's calls were set to think. */
 const thinkingOf = (modelId: string) =>
   new Set(state.thinking.filter((choice) => choice.modelId === modelId).map((choice) => choice.thinking));
-
-const setPersonalModel = (cookie: string, userId: number, role: string, modelId: unknown) =>
-  call(`/api/admin/users/${userId}/models/${role}`, { method: 'PUT', body: { modelId }, cookie });
 
 async function personalModelsOf(cookie: string, userId: number): Promise<AdminUserDto['models']> {
   const { users } = (await (await call('/api/admin/users', { cookie })).json()) as ListAdminUsersResponse;
@@ -335,6 +333,19 @@ describe('own key', () => {
     expect(await (await call('/api/own-key', { cookie: anaCookie })).json()).toEqual({ key: null });
     const history = [...(await open(anaCookie, CONVERSATION)).messages, userMessage('m3', 'Encore ?')];
     expect((await chat(anaCookie, CONVERSATION, history)).status).toBe(429);
+  });
+
+  test('the model picked for a person with their own key answers them, paid by that key', async () => {
+    const { admin, ana, anaId } = await withAna();
+    await setKey(ana, ANA_KEY);
+    expect((await setPersonalModel(admin, anaId, 'fast', 'vendor/newer-model')).status).toBe(200);
+    await chat(ana, CONVERSATION, [userMessage('m1', 'Bonjour')]);
+
+    const answers = await state.database('usage_events').where({ purpose: 'answer' }).select('model', 'paid_by_user');
+    expect(answers).toEqual([{ model: 'vendor/newer-model', paid_by_user: 1 }]);
+    // The fake catalog records both at each call: the same index is the same call.
+    const keys = state.keysUsed.filter((_, index) => state.thinking[index]!.modelId === 'vendor/newer-model');
+    expect(new Set(keys)).toEqual(new Set([ANA_KEY]));
   });
 
   test('a key OpenRouter refuses is not kept, and one it refuses later says so in the conversation', async () => {
