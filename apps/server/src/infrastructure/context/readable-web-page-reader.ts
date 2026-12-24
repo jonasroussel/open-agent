@@ -33,10 +33,17 @@ export class ReadableWebPageReader implements WebPageReader {
 
 /** Below this, Readability most likely kept a menu or a banner instead of the page's content. */
 const ARTICLE_MIN_CHARACTERS = 1000;
+/**
+ * Past this many elements Readability is not run: it blocks the server for seconds on a 10 MB page (2 s for 500,000
+ * elements), where the whole text is read in a fraction of that. Long Wikipedia articles hold 16,000 to 26,000 once
+ * cleaned (2026-11-22). Counted here: Readability's own `maxElemsToParse` counts nothing on a linkedom document.
+ */
+const MAX_ELEMENTS_TO_PARSE = 60_000;
 
 /**
  * The page's main text, as the reader view finds it; when that finds almost nothing (pages built of many small
- * blocks, like service-public.fr), the whole text without scripts, menus and forms.
+ * blocks, like service-public.fr) or the page is too big to look through, the whole text without scripts, menus and
+ * forms.
  */
 function readable(url: URL, html: string): WebPage {
   const { document } = parseHTML(html);
@@ -44,8 +51,11 @@ function readable(url: URL, html: string): WebPage {
   // Readability changes the document it reads: the whole text is taken first.
   for (const node of document.querySelectorAll('script, style, noscript, template, svg, nav, form')) node.remove();
   const whole = tidy(document.body?.textContent ?? '');
-  // linkedom's document has what Readability reads; the server has no DOM types to say so.
-  const article = new Readability(document as unknown as ConstructorParameters<typeof Readability>[0]).parse();
+  const article =
+    document.querySelectorAll('*').length > MAX_ELEMENTS_TO_PARSE
+      ? null
+      : // linkedom's document has what Readability reads; the server has no DOM types to say so.
+        new Readability(document as unknown as ConstructorParameters<typeof Readability>[0]).parse();
   const main = tidy(article?.textContent ?? '');
   const text = main.length >= ARTICLE_MIN_CHARACTERS || main.length >= whole.length ? main : whole;
   if (!text) throw new PageUnavailable('The page has no text to read (it may need JavaScript).');
