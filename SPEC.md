@@ -24,6 +24,8 @@ short vague prompts. Open Agent fixes what a harness can fix:
   reporting its failure, would tell an invited address apart.
 - The language chosen on the form becomes the user's only once the link or the code is used
   (`sign_in_requests.locale`): anyone may type an address.
+- Every chat request carries the app's `locale`, which updates the user's language: the one saved at sign-in may be
+  stale.
 - Limits: 5 emails per address and 10 wrong codes per address every 15 minutes, in memory; on top of them, a code
   allows 5 tries, counted in the database (`sign_in_requests.code_tries`), so a restart does not reset them.
 - Sessions last 180 days. Revoking a user ends all their sessions at once; inviting them again restores the access.
@@ -201,9 +203,10 @@ lives in `packages/shared/src/a2ui.ts` as zod schemas, with `validateSurface` an
   the output's `dataModel`), and every participant's devices hear of it through `/api/events`. The model reads it at
   the next answer; an answer saved while someone ticked keeps the saved states. In a comparison each column's surfaces
   act on that column only.
-- **Tool lines:** the client maps each tool part (searches, lookups, downloads, re-reads, weather, made files, the
-  memory notice) to a surface of `ToolStatus` and `Sources`, drawn by the same renderer; the server's outputs do not
-  change for them.
+- **Tool lines:** the client maps the status line of each tool part (searches, lookups, downloads, re-reads, weather)
+  and the making and failed lines of made files to a surface of `ToolStatus` and `Sources`, drawn by the same
+  renderer; the document card, the made-file cards and the memory notice keep their own components. The server's
+  outputs do not change for them.
 - **Migration `0021-a2ui-questions`:** every saved `tool-ask_user` part became a `tool-ask` part with the surface the
   pre-pass now writes (in the owner's language), its answer `{ action: { name: "send", context: { answer } } }`, or
   `{ action: null }`: no other way of drawing questions remains.
@@ -289,12 +292,11 @@ centered, with "Download", opening over the app when tapped (`ImagePreview`), an
 try the model then made right is not shown.
 
 - **Images:** `generate_image` (an English prompt, `16:9` or `9:16`, up to 3 `sourceImageIds`) on the `image` role's
-  model, default `google/gemini-3.1-flash-lite-image`, through OpenRouter's chat API with `modalities: ["image",
-  "text"]` and `image_config.aspect_ratio`: its cost then comes like any answer's, as a usage event `image`, paid by
-  the user's own key when they gave one. To change an image, the model passes the ids of the user's pictures (attached
-  ones show theirs in `<file id="…">`) or of one drawn before. Measured: 4 to 6 s and 0.0336 $ an image (1,120 image
-  tokens); 768 × 1376 in portrait. A picture the model refuses to draw (safety) comes back as its words, told to the
-  model.
+  model, default `google/gemini-nano-banana-2.1`, through OpenRouter's chat API with `modalities: ["image", "text"]`
+  and `image_config.aspect_ratio`: its cost then comes like any answer's, as a usage event `image`, paid by the user's
+  own key when they gave one. To change an image, the model passes the ids of the user's pictures (attached ones show
+  theirs in `<file id="…">`) or of one drawn before. Measured: 7.8 s and about 0.036 $ an image. A picture the model
+  refuses to draw (safety) comes back as its words, told to the model.
 - **Excel:** `create_spreadsheet` (sheets of columns with a format: text, number, integer, euro, percent, date; rows;
   a text starting with "=" is a formula) with exceljs: a bold indigo header row, frozen, with filters. Excel computes
   the formulas when it opens the file.
@@ -322,9 +324,11 @@ try the model then made right is not shown.
   cost its whole length each time, a video several times the answer. Nothing is cut: a file the model cannot read
   whole (more than about 600,000 tokens) is refused at upload with a clear message, never read in part.
 - **Adding:** the paperclip of the composer (from this device, take a photo on mobile, from my files), drag and drop,
-  paste a screenshot, or the microphone. At most 5 files per message, 50 MB each (refused in the browser before the
-  upload too). Chips show them while they upload; a recording or a video plays in its chip and in the message
-  (`<audio>` / `<video controls preload="metadata">`).
+  paste a screenshot, or the microphone. On a phone the paperclip offers « Photos et vidéos » and « Documents et
+  fichiers », which opens the file manager with `showOpenFilePicker`, or a file input where it is missing; the files
+  page offers the same. At most 5 files per message, 50 MB each (refused in the browser before the upload too). Chips
+  show them while they upload; a recording or a video plays in its chip and in the message (`<audio>` /
+  `<video controls preload="metadata">`).
 - **Kinds:** Bun reads an uploaded file's media type from its name, not from the browser, so the extension decides
   in practice. Images (JPEG, PNG, WebP, GIF), PDF, Word (.docx), Excel (.xlsx), text (txt, md, csv, json, html, xml,
   yaml, log, srt and the common code files: read as text, served as `text/plain`, so an uploaded page never runs; a
@@ -348,9 +352,9 @@ try the model then made right is not shown.
   under 50 MB) with `ffmpeg` (in the image), and the converted file is the stored original. Measured: 40 minutes
   convert in 18 s on an M-series Mac; the conversion may take 3 minutes. On Gemini 4 Hydrogen a 4-second voice message
   (m4a or ogg/opus) was transcribed word for word, 2–3 s, about 0.0014 $.
-- **Voice messages:** the microphone button, next to the paperclip, records with `MediaRecorder` (WebM/Opus on Chrome
-  and Firefox, M4A on Safari), shows the elapsed time and a stop button, stops by itself at 10 minutes, and attaches
-  the recording to the message being written. A refused or missing microphone says so.
+- **Voice messages:** the microphone button, left of the send button, records with `MediaRecorder` (WebM/Opus on
+  Chrome and Firefox, M4A on Safari), shows the elapsed time and a stop button, stops by itself at 10 minutes, and
+  attaches the recording to the message being written. A refused or missing microphone says so.
 - **Videos:** sent as they are. Measured on Gemini 4 Hydrogen: a 3-second mp4, 370 input tokens, 3.1 s; a 41.5 MB
   mp4 (55 MB once in base64) was accepted, 12.8 s, 1,499 input tokens.
 - **Word (.docx):** mammoth's HTML (keeps tables), the pictures it contains, and the headers and footers mammoth
@@ -566,8 +570,9 @@ computer (hidden below the `md` breakpoint).
 
 ## Out of V1
 
-Voice, code execution, conversation branches, public share links (shared conversations are for people of the app
-only), BYOK for providers other than OpenRouter, global spending kill switch in the app.
+Voice conversation (talking with the assistant and hearing its answers spoken; voice messages are in V1), code
+execution, conversation branches, public share links (shared conversations are for people of the app only), BYOK for
+providers other than OpenRouter, global spending kill switch in the app.
 
 ## Stack
 
