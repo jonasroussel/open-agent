@@ -182,6 +182,8 @@ describe('downloads', () => {
       },
     ]);
     expect(pdfsIn(state.models.fast.doStreamCalls.at(-1)!.prompt)).toBe(1);
+    // The model reads the original: no page picture is made for nothing.
+    expect(state.pdfPictures).toEqual([false]);
     expect(JSON.stringify((await open(cookie, CONVERSATION)).messages)).not.toContain(
       Buffer.from(BAIL_BYTES).toString('base64'),
     );

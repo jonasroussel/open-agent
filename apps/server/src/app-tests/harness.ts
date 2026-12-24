@@ -76,6 +76,8 @@ type State = {
   answerHeld: Promise<void> | null;
   /** What the fake document reader finds in the next PDF; `null`: the PDF is broken; an error: what it throws. */
   pdfPages: PdfPage[] | null | Error;
+  /** Whether each PDF read so far was asked for its page pictures, in order. */
+  pdfPictures: boolean[];
   /** What the fake converter makes of the next recording; an error: what it throws. */
   convertedAudio: Uint8Array | Error;
   /** The files the fake web serves for download, by url; any other url answers 404. */
@@ -316,6 +318,7 @@ export function useApp() {
     state.shares = [];
     state.mailerDown = false;
     state.pdfPages = [];
+    state.pdfPictures = [];
     state.convertedAudio = CONVERTED_AUDIO_BYTES;
     state.downloads = {};
     state.imageDraws = true;
@@ -356,7 +359,8 @@ export function useApp() {
           },
           fileStore: new DiskFileStore(filesFolder),
           documents: {
-            readPdf: async () => {
+            readPdf: async (_bytes, options) => {
+              state.pdfPictures.push(options?.pictures ?? true);
               if (!state.pdfPages) throw new UnreadableDocument('broken');
               if (state.pdfPages instanceof Error) throw state.pdfPages;
               return state.pdfPages;

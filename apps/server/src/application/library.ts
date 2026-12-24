@@ -116,9 +116,12 @@ export class Library {
     return { ok: true, file };
   }
 
-  /** A file the model downloaded, read like an upload and given as `expandFiles` would, but kept nowhere. */
+  /**
+   * A file the model downloaded, read like an upload and given as `expandFiles` would, but kept nowhere. A model that
+   * reads PDFs gets the original: no page picture is made.
+   */
   async readDownload(download: Upload, capabilities: readonly ModelCapability[]): Promise<DownloadReading> {
-    const read = await this.#readUpload(download);
+    const read = await this.#readUpload(download, { pictures: !capabilities.includes('file') });
     if (!read.ok) return read;
     const { reading } = read;
     const bytesOf = async (name: string) =>
@@ -260,7 +263,7 @@ export class Library {
   }
 
   /** Read as at upload: refused when too big, of a kind the app does not read, broken, or too long for the model. */
-  async #readUpload(upload: Upload): Promise<{ ok: true; reading: Reading } | Refusal> {
+  async #readUpload(upload: Upload, options = { pictures: true }): Promise<{ ok: true; reading: Reading } | Refusal> {
     if (upload.bytes.length > MAX_FILE_BYTES) return { ok: false, reason: 'file_too_large' };
     const kind = fileKindOf(upload.name, upload.mediaType);
     if (!kind) return { ok: false, reason: 'file_type_unsupported' };
@@ -280,7 +283,7 @@ export class Library {
         // Converting may weigh more than the original.
         if (reading.bytes.length > MAX_FILE_BYTES) return { ok: false, reason: 'file_too_large' };
       }
-      reading.content = await this.#read(kind, reading.mediaType, reading.bytes, reading.pictures);
+      reading.content = await this.#read(kind, reading.mediaType, reading.bytes, reading.pictures, options);
     } catch (error) {
       if (error instanceof TooManyPages) return { ok: false, reason: 'file_too_long', detail: error.message };
       if (error instanceof DocumentTooLong) return { ok: false, reason: 'file_too_long' };
@@ -315,7 +318,13 @@ export class Library {
     );
   }
 
-  async #read(kind: FileKind, mediaType: string, bytes: Uint8Array, pictures: Picture[]): Promise<FilePiece[]> {
+  async #read(
+    kind: FileKind,
+    mediaType: string,
+    bytes: Uint8Array,
+    pictures: Picture[],
+    options: { pictures: boolean },
+  ): Promise<FilePiece[]> {
     switch (kind) {
       case 'image':
         return [{ type: 'image', name: ORIGINAL, mediaType }];
@@ -329,7 +338,7 @@ export class Library {
         return text.trim() ? [{ type: 'text', text }] : [];
       }
       case 'pdf': {
-        const pages = await this.#reader.readPdf(bytes);
+        const pages = await this.#reader.readPdf(bytes, options);
         const firstWithout = pages.findIndex((page) => !page.image);
         return pages.flatMap((page, index) => {
           const pieces: FilePiece[] = [];
@@ -343,7 +352,8 @@ export class Library {
           pieces.push({ type: 'text', text: `Page ${index + 1} of ${pages.length}:\n${text}` });
           if (page.image) {
             const name = pageImageName(index + 1);
-            pictures.push({ name, bytes: page.image });
+            // A skipped picture still counts in the estimate: the refusal stays the same whether it is made or not.
+            if (page.image !== 'skipped') pictures.push({ name, bytes: page.image });
             pieces.push({ type: 'image', name, mediaType: 'image/jpeg' });
           }
           return pieces;

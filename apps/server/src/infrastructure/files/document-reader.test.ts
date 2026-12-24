@@ -68,6 +68,16 @@ describe('PopplerMammothReader.readPdf', () => {
     expect(pages[100]!.image).toBeNull();
   });
 
+  test('without pictures, reads every text and makes no picture, marking the pages that would have one', async () => {
+    const pages = await new PopplerMammothReader().readPdf(manyPagePdf(120), { pictures: false });
+    expect(pages.map(({ text: pageText }) => pageText)).toEqual(
+      Array.from({ length: 120 }, (_, index) => `${index + 1}`),
+    );
+    expect(pages.map(({ image }) => image)).toEqual(
+      Array.from({ length: 120 }, (_, index) => (index < 100 ? 'skipped' : null)),
+    );
+  });
+
   test('refuses a PDF over 1,000 pages, naming its page count', async () => {
     const reading = new PopplerMammothReader().readPdf(manyPagePdf(1001));
     await expect(reading).rejects.toBeInstanceOf(TooManyPages);

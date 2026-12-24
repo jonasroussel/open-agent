@@ -49,7 +49,7 @@ const VISIBLE_IMAGE_TYPES: Record<string, true> = {
  * exceljs, recordings with `ffmpeg` (in the image).
  */
 export class PopplerMammothReader implements DocumentReader {
-  async readPdf(bytes: Uint8Array): Promise<PdfPage[]> {
+  async readPdf(bytes: Uint8Array, { pictures } = { pictures: true }): Promise<PdfPage[]> {
     const folder = await mkdtemp(join(tmpdir(), 'open-agent-pdf-'));
     try {
       const pdf = join(folder, 'document.pdf');
@@ -63,18 +63,20 @@ export class PopplerMammothReader implements DocumentReader {
       }
       // `-layout` keeps the columns of tables and forms; pages end with a form feed.
       await run(['pdftotext', '-layout', '-enc', 'UTF-8', pdf, join(folder, 'text.txt')]);
-      await run([
-        'pdftoppm',
-        '-r',
-        String(PAGE_DPI),
-        '-jpeg',
-        '-jpegopt',
-        'quality=80',
-        '-l',
-        String(MAX_PDF_PICTURES),
-        pdf,
-        join(folder, 'page'),
-      ]);
+      if (pictures) {
+        await run([
+          'pdftoppm',
+          '-r',
+          String(PAGE_DPI),
+          '-jpeg',
+          '-jpegopt',
+          'quality=80',
+          '-l',
+          String(MAX_PDF_PICTURES),
+          pdf,
+          join(folder, 'page'),
+        ]);
+      }
       const texts = (await Bun.file(join(folder, 'text.txt')).text()).split('\f');
       // `page-1.jpg`, or `page-01.jpg` when there are 10 pages or more.
       const images = new Map(
@@ -83,9 +85,11 @@ export class PopplerMammothReader implements DocumentReader {
           .map((name) => [pageNumber(name), join(folder, name)]),
       );
       return await Promise.all(
-        Array.from({ length: pages }, async (_, index) => {
+        Array.from({ length: pages }, async (_, index): Promise<PdfPage> => {
+          const text = texts[index]?.trim() ?? '';
+          if (!pictures) return { text, image: index < MAX_PDF_PICTURES ? 'skipped' : null };
           const image = images.get(index + 1);
-          return { text: texts[index]?.trim() ?? '', image: image ? await Bun.file(image).bytes() : null };
+          return { text, image: image ? await Bun.file(image).bytes() : null };
         }),
       );
     } finally {

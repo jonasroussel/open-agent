@@ -1,15 +1,18 @@
 /**
  * A PDF page as the model gets it: its text, and its picture for everything the text misses (charts, stamps, scans);
- * `null` past the pages that are rendered.
+ * `null` past the pages that are rendered; `'skipped'` for a page that would have one, read with `pictures: false`.
  */
-export type PdfPage = { text: string; image: Uint8Array | null };
+export type PdfPage = { text: string; image: Uint8Array | 'skipped' | null };
 
 /** Word content in order. Headers and footers are not read (mammoth's limit). */
 export type WordPiece = { type: 'text'; text: string } | { type: 'image'; bytes: Uint8Array; mediaType: string };
 
 export interface DocumentReader {
-  /** Throws `UnreadableDocument` for a broken or password-protected file, `TooManyPages` for a huge one. */
-  readPdf(bytes: Uint8Array): Promise<PdfPage[]>;
+  /**
+   * Throws `UnreadableDocument` for a broken or password-protected file, `TooManyPages` for a huge one. `pictures:
+   * false`: no page picture is made, for a model that gets the original.
+   */
+  readPdf(bytes: Uint8Array, options?: { pictures: boolean }): Promise<PdfPage[]>;
   /** Throws `UnreadableDocument` for a broken file. */
   readWord(bytes: Uint8Array): Promise<WordPiece[]>;
   /** Each sheet as a table of text. Throws `UnreadableDocument` for a broken file, `DocumentTooLong` for a huge one. */
