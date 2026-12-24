@@ -207,7 +207,7 @@ export class MakingTools {
     if (!SOURCE_TYPES.includes(opened.file.mediaType)) {
       throw new ToolRefusal(`"${opened.file.name}" is not a JPEG, PNG or WebP picture: the image model cannot use it.`);
     }
-    return { type: 'file', data: opened.bytes, mediaType: opened.file.mediaType };
+    return { type: 'file', data: await opened.body.bytes(), mediaType: opened.file.mediaType };
   }
 
   async #pdfImage(user: User, id: string): Promise<PdfImage> {
@@ -217,7 +217,7 @@ export class MakingTools {
     if (mediaType !== 'image/jpeg' && mediaType !== 'image/png') {
       throw new CannotMake(`"${opened.file.name}" is not a JPEG or PNG picture: a PDF cannot show it.`);
     }
-    return { bytes: opened.bytes, mediaType };
+    return { bytes: await opened.body.bytes(), mediaType };
   }
 
   /** Into the library, read like an upload: the model can read the file again later with read_file. */

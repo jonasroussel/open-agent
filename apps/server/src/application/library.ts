@@ -154,18 +154,18 @@ export class Library {
   }
 
   /** The original, for its owner and for the other members of a shared conversation it was sent or made in. */
-  async open(user: User, id: string): Promise<{ file: LibraryFile; bytes: Uint8Array } | null> {
+  async open(user: User, id: string): Promise<{ file: LibraryFile; body: Blob } | null> {
     const file = await this.#visible(user, id);
-    const bytes = file && (await this.#store.read(file.userId, file.id, ORIGINAL));
-    return file && bytes ? { file, bytes } : null;
+    const body = file && (await this.#store.file(file.userId, file.id, ORIGINAL));
+    return file && body ? { file, body } : null;
   }
 
   /** The picture of `previewOf`, for those who may `open` the file; `null` for kinds without one. */
-  async preview(user: User, id: string): Promise<{ bytes: Uint8Array; mediaType: string } | null> {
+  async preview(user: User, id: string): Promise<{ body: Blob; mediaType: string } | null> {
     const file = await this.#visible(user, id);
     const preview = file && previewOf(file);
-    const bytes = preview && (await this.#store.read(file.userId, id, preview.name));
-    return preview && bytes ? { bytes, mediaType: preview.mediaType } : null;
+    const body = preview && (await this.#store.file(file.userId, id, preview.name));
+    return preview && body ? { body, mediaType: preview.mediaType } : null;
   }
 
   /** The conversations keep their messages; the model is then told the file was deleted. */

@@ -18,8 +18,13 @@ export class DiskFileStore implements FileStore {
   }
 
   async read(userId: number, fileId: string, name: string): Promise<Uint8Array | null> {
+    const file = await this.file(userId, fileId, name);
+    return file && (await file.bytes());
+  }
+
+  async file(userId: number, fileId: string, name: string): Promise<Blob | null> {
     const file = Bun.file(join(this.#folder(userId, fileId), name));
-    return (await file.exists()) ? await file.bytes() : null;
+    return (await file.exists()) ? file : null;
   }
 
   async remove(userId: number, fileId: string): Promise<void> {

@@ -22,8 +22,9 @@ const UPLOAD_STATUS = {
  * A file never changes under its id, but who may read it does: on a shared computer, a file must not stay readable from
  * the browser's cache after sign-out, its deletion or its reader leaving the conversation. Each use asks again, and a
  * `304` spares sending the bytes. A part is sent when asked (`range`): Safari plays a recording or a video only so.
+ * `body` is read only for what is sent.
  */
-function revalidated(request: BunRequest, tag: string, body: Uint8Array, headers: Record<string, string>): Response {
+function revalidated(request: BunRequest, tag: string, body: Blob, headers: Record<string, string>): Response {
   const etag = `"${tag}"`;
   const cacheHeaders = { etag, 'cache-control': 'private, no-cache', 'accept-ranges': 'bytes' };
   const known = (request.headers.get('if-none-match') ?? '')
@@ -32,15 +33,16 @@ function revalidated(request: BunRequest, tag: string, body: Uint8Array, headers
   if (known.includes(etag)) return new Response(null, { status: 304, headers: cacheHeaders });
   const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range')?.trim() ?? '');
   if (!range || (!range[1] && !range[2])) return new Response(body, { headers: { ...headers, ...cacheHeaders } });
+  const { size } = body;
   // `bytes=-500`: the last 500 bytes.
-  const start = range[1] ? Number(range[1]) : Math.max(0, body.length - Number(range[2]));
-  const end = range[1] && range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
   if (start > end) {
-    return new Response(null, { status: 416, headers: { 'content-range': `bytes */${body.length}` } });
+    return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
   }
-  return new Response(body.subarray(start, end + 1), {
+  return new Response(body.slice(start, end + 1), {
     status: 206,
-    headers: { ...headers, ...cacheHeaders, 'content-range': `bytes ${start}-${end}/${body.length}` },
+    headers: { ...headers, ...cacheHeaders, 'content-range': `bytes ${start}-${end}/${size}` },
   });
 }
 
@@ -77,7 +79,7 @@ export function createFileRoutes({ signedInUser, library }: FileHttpDependencies
         withUser(request, async (user) => {
           const opened = await library.open(user, request.params.fileId);
           if (!opened) return error('not_found', 404);
-          return revalidated(request, opened.file.id, opened.bytes, {
+          return revalidated(request, opened.file.id, opened.body, {
             'content-type': opened.file.mediaType,
             'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(opened.file.name)}`,
             // Only images, PDFs, Word, Excel, recordings, videos and plain text are stored; the browser must not guess.
@@ -97,7 +99,7 @@ export function createFileRoutes({ signedInUser, library }: FileHttpDependencies
         withUser(request, async (user) => {
           const preview = await library.preview(user, request.params.fileId);
           if (!preview) return error('not_found', 404);
-          return revalidated(request, `${request.params.fileId}-preview`, preview.bytes, {
+          return revalidated(request, `${request.params.fileId}-preview`, preview.body, {
             'content-type': preview.mediaType,
             'x-content-type-options': 'nosniff',
           });
