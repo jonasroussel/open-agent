@@ -227,4 +227,41 @@ describe('migration 0021', () => {
     expect(parts[2]).toMatchObject({ type: 'tool-ask', state: 'input-available' });
     expect(JSON.stringify(parts[2])).not.toContain('"ChoiceChips"');
   });
+
+  test('an old question still streaming or refused by its schema only changes type, its input kept, both ways', async () => {
+    const cookie = await signIn(ADMIN);
+    await chat(cookie, CONVERSATION, [userMessage('m1', 'Résilie mon abonnement.')]);
+    await state.database.migrate.down();
+    const [row] = await state.database('messages').where({ role: 'assistant' }).select('id', 'content');
+    const refused = {
+      type: 'tool-ask_user',
+      toolCallId: 'ask-1',
+      state: 'output-error',
+      input: { question: 'Chez quel opérateur ?', options: 'Orange' },
+      errorText: 'Invalid input for tool ask_user',
+    };
+    const streaming = {
+      type: 'tool-ask_user',
+      toolCallId: 'ask-2',
+      state: 'input-streaming',
+      input: { question: 'Dep' },
+    };
+    await state
+      .database('messages')
+      .where({ id: row.id })
+      .update({
+        content: JSON.stringify({ ...JSON.parse(row.content), parts: [{ type: 'step-start' }, refused, streaming] }),
+      });
+    await state.database.migrate.latest();
+
+    const parts = (await open(cookie, CONVERSATION)).messages[1]!.parts;
+    expect(parts.slice(1)).toEqual([
+      { ...refused, type: 'tool-ask' },
+      { ...streaming, type: 'tool-ask' },
+    ] as typeof parts);
+
+    await state.database.migrate.down();
+    const [back] = await state.database('messages').where({ id: row.id }).select('content');
+    expect(JSON.parse(back.content).parts.slice(1)).toEqual([refused, streaming]);
+  });
 });
