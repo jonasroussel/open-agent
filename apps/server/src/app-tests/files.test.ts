@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
+import { MAX_FILE_BYTES } from '@open-agent/shared';
 import type { ChatMessage, UploadFileResponse, MadeFileOutput } from '@open-agent/shared';
 import type { UIMessage } from 'ai';
 
+import { UnreadableDocument } from '../application/ports/document-reader.ts';
 import {
   ADMIN,
   DRAWN,
@@ -285,22 +287,16 @@ describe('files', () => {
   });
 
   // Bun reads an uploaded file's media type from its name, not from the browser: the recorder names it `.weba`.
-  test.skipIf(!Bun.which('ffmpeg'))(
-    "a recording from Chrome's recorder (webm) is stored converted to m4a, which the models take",
-    async () => {
-      const cookie = await signIn(ADMIN);
-      const webm = new Uint8Array(
-        await Bun.$`ffmpeg -v error -f lavfi -i sine=d=0.5 -c:a libopus -f webm -`.arrayBuffer(),
-      );
-      const file = await uploaded(cookie, 'message.weba', 'audio/webm;codecs=opus', webm);
-      expect(file).toMatchObject({ name: 'message.m4a', kind: 'audio', mediaType: 'audio/mp4' });
-      const stored = new Uint8Array(await (await call(file.url, { cookie })).arrayBuffer());
-      expect(new TextDecoder().decode(stored.slice(4, 8))).toBe('ftyp');
-      expect(await errorOf(await upload(cookie, 'broken.weba', 'audio/webm', 'not a recording'))).toBe(
-        'file_unreadable',
-      );
-    },
-  );
+  test("a recording from Chrome's recorder (webm) is stored converted to m4a, which the models take; a broken or too big one is refused", async () => {
+    const cookie = await signIn(ADMIN);
+    const file = await uploaded(cookie, 'message.weba', 'audio/webm;codecs=opus', 'webm recording');
+    expect(file).toMatchObject({ name: 'message.m4a', kind: 'audio', mediaType: 'audio/mp4' });
+
+    state.convertedAudio = new UnreadableDocument('broken');
+    expect(await errorOf(await upload(cookie, 'broken.weba', 'audio/webm', 'not a recording'))).toBe('file_unreadable');
+    state.convertedAudio = new Uint8Array(MAX_FILE_BYTES + 1);
+    expect(await errorOf(await upload(cookie, 'long.weba', 'audio/webm', 'webm recording'))).toBe('file_too_large');
+  });
 
   test('the model reads again a file of this conversation for one answer; nothing of it is saved, and no other file is reached', async () => {
     const { admin, marie } = await sharedWithMarie();

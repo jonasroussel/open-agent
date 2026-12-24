@@ -277,6 +277,8 @@ export class Library {
         reading.bytes = await this.#reader.convertAudio(reading.bytes);
         reading.mediaType = CONVERTED_AUDIO.mediaType;
         reading.name = withExtension(reading.name, CONVERTED_AUDIO.extension);
+        // Converting may weigh more than the original.
+        if (reading.bytes.length > MAX_FILE_BYTES) return { ok: false, reason: 'file_too_large' };
       }
       reading.content = await this.#read(kind, reading.mediaType, reading.bytes, reading.pictures);
     } catch (error) {

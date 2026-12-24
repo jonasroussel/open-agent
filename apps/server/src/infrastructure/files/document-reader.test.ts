@@ -80,6 +80,18 @@ describe('PopplerMammothReader.readPdf', () => {
   });
 });
 
+describe('PopplerMammothReader.convertAudio', () => {
+  test.skipIf(!Bun.which('ffmpeg'))("converts Chrome's recorder webm to m4a, and refuses a broken one", async () => {
+    const webm = new Uint8Array(
+      await Bun.$`ffmpeg -v error -f lavfi -i sine=d=0.5 -c:a libopus -f webm -`.arrayBuffer(),
+    );
+    const converted = await new PopplerMammothReader().convertAudio(webm);
+    expect(new TextDecoder().decode(converted.slice(4, 8))).toBe('ftyp');
+    const broken = new PopplerMammothReader().convertAudio(new TextEncoder().encode('not a recording'));
+    await expect(broken).rejects.toBeInstanceOf(UnreadableDocument);
+  });
+});
+
 const WORD_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const paragraph = (words: string) => `<w:p><w:r><w:t>${words}</w:t></w:r></w:p>`;
 

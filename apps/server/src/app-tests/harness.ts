@@ -34,7 +34,6 @@ import type { WebSearchRequest } from '../application/ports/web-search.ts';
 import { AesSecretBox } from '../infrastructure/crypto/aes-secret-box.ts';
 import { createDatabase } from '../infrastructure/database/connection.ts';
 import { DiskFileStore } from '../infrastructure/files/disk-file-store.ts';
-import { PopplerMammothReader } from '../infrastructure/files/document-reader.ts';
 import { OpenRouterModelCatalog } from '../infrastructure/llm/openrouter-model-catalog.ts';
 
 export const ADMIN = 'admin@example.com';
@@ -42,6 +41,8 @@ export const PUBLIC_URL = 'https://open-agent.example.com';
 /** The development code; `config.ts` sets it to `null` in production. */
 export const DEV_CODE = '424242';
 export const DEFAULT_QUOTA = 5;
+/** What the fake converter makes of a recording, unless a test says otherwise. */
+export const CONVERTED_AUDIO_BYTES = new TextEncoder().encode('converted m4a');
 
 type State = {
   database: Knex;
@@ -75,6 +76,8 @@ type State = {
   answerHeld: Promise<void> | null;
   /** What the fake document reader finds in the next PDF; `null`: the PDF is broken; an error: what it throws. */
   pdfPages: PdfPage[] | null | Error;
+  /** What the fake converter makes of the next recording; an error: what it throws. */
+  convertedAudio: Uint8Array | Error;
   /** The files the fake web serves for download, by url; any other url answers 404. */
   downloads: Record<string, DownloadedFile>;
 };
@@ -313,6 +316,7 @@ export function useApp() {
     state.shares = [];
     state.mailerDown = false;
     state.pdfPages = [];
+    state.convertedAudio = CONVERTED_AUDIO_BYTES;
     state.downloads = {};
     state.imageDraws = true;
     filesFolder = mkdtempSync(join(tmpdir(), 'open-agent-files-'));
@@ -358,7 +362,10 @@ export function useApp() {
               return state.pdfPages;
             },
             readWord: async () => [],
-            convertAudio: (bytes) => new PopplerMammothReader().convertAudio(bytes),
+            convertAudio: async () => {
+              if (state.convertedAudio instanceof Error) throw state.convertedAudio;
+              return state.convertedAudio;
+            },
             readSpreadsheet: async () =>
               'Sheet "Budget":\n1 | Poste | Montant\n2 | Loyer | 750\n3 | Total | =SUM(B2:B2)',
           },

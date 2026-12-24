@@ -3,7 +3,7 @@ import type { BunRequest } from 'bun';
 
 import type { Library } from '../../application/library.ts';
 import type { User } from '../../domain/user.ts';
-import { error } from './http.ts';
+import { error, type ServerHandle } from './http.ts';
 import { toLibraryFileDto } from './presenters.ts';
 
 export type FileHttpDependencies = {
@@ -59,8 +59,10 @@ export function createFileRoutes({ signedInUser, library }: FileHttpDependencies
           const files = await library.list(user);
           return Response.json({ files: files.map(toLibraryFileDto) } satisfies ListLibraryFilesResponse);
         }),
-      POST: (request: BunRequest) =>
+      POST: (request: BunRequest, server: ServerHandle) =>
         withUser(request, async (user) => {
+          // Converting a long recording takes longer than Bun's 10 s idle timeout.
+          server.timeout(request, 0);
           const form = await request.formData().catch(() => null);
           const file = form?.get('file');
           if (!(file instanceof File)) return error('invalid_request', 400);
