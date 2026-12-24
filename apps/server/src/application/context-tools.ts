@@ -12,6 +12,7 @@ import type {
   SearchConversationsOutput,
   WeatherOutput,
 } from '@open-agent/shared';
+import { MAX_FILES_PER_MESSAGE } from '@open-agent/shared';
 import { tool, type ModelMessage, type ToolResultPart } from 'ai';
 import { z } from 'zod';
 
@@ -42,7 +43,8 @@ export const CONTEXT_TOOL_CAPS = {
   read_file: 2,
   read_web_page: 3,
   download_file: 3,
-  read_attachment: 3,
+  // Every file a message may hold.
+  read_attachment: MAX_FILES_PER_MESSAGE,
   weather: 2,
   calculate: 5,
   days_between: 3,

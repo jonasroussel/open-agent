@@ -194,6 +194,20 @@ describe('downloads', () => {
     expect(JSON.stringify(next)).toContain('Fichier lu dans une réponse précédente');
   });
 
+  test('a downloaded file reaches each later step of the answer once', async () => {
+    const cookie = await signIn(ADMIN);
+    state.pdfPages = [{ text: 'Préavis de 3 mois', image: null }];
+    state.downloads[BAIL] = { url: BAIL, name: 'bail.pdf', mediaType: 'application/pdf', bytes: BAIL_BYTES };
+    state.scriptedCalls = [
+      { toolName: 'download_file', input: { url: BAIL } },
+      { toolName: 'calculate', input: { expression: '3 * 30' } },
+    ];
+    await chat(cookie, CONVERSATION, [userMessage('m1', `Que dit ce bail ? ${BAIL}`)]);
+
+    expect(state.models.fast.doStreamCalls).toHaveLength(3);
+    expect(state.models.fast.doStreamCalls.map(({ prompt }) => pdfsIn(prompt))).toEqual([0, 1, 1]);
+  });
+
   test('a downloaded Word, Excel or text file reaches the model as text; an unreadable one is refused', async () => {
     const cookie = await signIn(ADMIN);
     const notes = 'https://example.org/notes.txt';

@@ -10,7 +10,7 @@ import {
   streamText,
   toUIMessageStream,
 } from 'ai';
-import type { InferUIMessageChunk } from 'ai';
+import type { InferUIMessageChunk, ModelMessage } from 'ai';
 import { z } from 'zod';
 
 import type { ConversationRepository } from '../domain/conversation-repository.ts';
@@ -416,6 +416,8 @@ export class ChatTurns {
           };
           const withoutSearch = Object.keys(tools).filter((name) => name !== 'web_search') as (keyof typeof tools)[];
           const searchFirst = this.#webSearch !== null && analysis.webSearch;
+          // `prepareStep`'s messages are the next step's: the files message it added is replaced, never repeated.
+          let filesSent: ModelMessage | null = null;
           const result = streamText({
             model: choice.model,
             instructions: instructions(
@@ -454,7 +456,9 @@ export class ChatTurns {
                 0,
               );
               const files = context.filesMessage();
-              const withFiles = files ? { messages: [...stepMessages, files] } : {};
+              const earlier = stepMessages.filter((message) => message !== filesSent);
+              filesSent = files;
+              const withFiles = files ? { messages: [...earlier, files] } : {};
               if (stepNumber === MAX_STEPS - 1) return { ...withFiles, toolChoice: 'none' };
               if (searched >= MAX_SEARCHES) return { ...withFiles, activeTools: withoutSearch };
               if (stepNumber === 0 && searchFirst) return { toolChoice: 'required', activeTools: ['web_search'] };

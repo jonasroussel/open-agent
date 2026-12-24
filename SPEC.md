@@ -268,11 +268,11 @@ user's own or public, and nothing writes.
   may call itself without end) and method calls (`matrix([1]).resize(…)` would skip every check). Each limit is far
   past a household calculation and keeps the slowest expression under a few hundred milliseconds.
 - **Limits:** each call sends the whole conversation to the model again, so each tool has a cap per answer (2
-  conversation searches and reads, 1 file list, 2 file reads, 3 pages, 3 downloads, 3 re-read attachments, 2
-  forecasts, 5 calculations, 3 date counts), and an answer has 6 steps, the last one without tools. A refusal
-  (`ToolRefusal`: not found, someone else's, too long, unknown place) reaches the model and stays with the call, so it
-  reads it again later, as do the fields a call missed (DeepSeek once called a tool with `{}`); any other failure is
-  hidden as "The answer failed.".
+  conversation searches and reads, 1 file list, 2 file reads, 3 pages, 3 downloads, 5 re-read attachments (as many as
+  a message may hold), 2 forecasts, 5 calculations, 3 date counts), and an answer has 6 steps, the last one without
+  tools. A refusal (`ToolRefusal`: not found, someone else's, too long, unknown place) reaches the model and stays
+  with the call, so it reads it again later, as do the fields a call missed (DeepSeek once called a tool with `{}`);
+  any other failure is hidden as "The answer failed.".
 - **What the user sees:** one line per lookup in the answer ("A relu « Prénoms pour chat roux »", "Météo : Nantes…",
   "(3*19.99 + 2*7.45) * 0.85 = 63.6395", "A lu « bail.pdf » (1,2 Mo)"), pulsing while it runs; a conversation, file,
   page or download links to it.
