@@ -42,8 +42,16 @@ export function VoiceRecorder({
   const { t } = useTranslation();
   const [recording, setRecording] = useState<Recording | null>(null);
   const [now, setNow] = useState(0);
+  // Asking for the microphone (its prompt may show): a second tap would open a second recording.
+  const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
   // Left mid-recording (another conversation): the microphone is released and nothing is attached.
   const active = useRef<{ recorder: MediaRecorder; discarded: boolean } | null>(null);
+  // `onstop` fires renders after `start`: it must attach with the composer's room at that time.
+  const recorded = useRef(onRecorded);
+  useEffect(() => {
+    recorded.current = onRecorded;
+  });
 
   useEffect(() => {
     if (!recording) return;
@@ -51,27 +59,40 @@ export function VoiceRecorder({
     return () => clearInterval(timer);
   }, [recording]);
 
-  useEffect(
-    () => () => {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (!active.current) return;
       active.current.discarded = true;
       active.current.recorder.stop();
-    },
-    [],
-  );
+    };
+  }, []);
 
   async function start() {
+    if (startingRef.current) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       onError(t('voice.unavailable'));
       return;
     }
     let stream: MediaStream;
+    startingRef.current = true;
+    setStarting(true);
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (error) {
       const denied =
         error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError');
       onError(t(denied ? 'voice.denied' : 'voice.unavailable'));
+      return;
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+    // Left while the browser asked for the microphone: it is released and nothing records.
+    if (!mounted.current) {
+      for (const track of stream.getTracks()) track.stop();
       return;
     }
     const format = FORMATS.find((candidate) => MediaRecorder.isTypeSupported(candidate.type));
@@ -94,7 +115,7 @@ export function VoiceRecorder({
       const extension =
         FORMATS.find((candidate) => type.startsWith(candidate.type.split(';')[0]!))?.extension ?? 'weba';
       const time = new Date().toTimeString().slice(0, 5).replace(':', 'h');
-      onRecorded(new File(chunks, `${t('voice.fileName')}-${time}.${extension}`, { type }));
+      recorded.current(new File(chunks, `${t('voice.fileName')}-${time}.${extension}`, { type }));
     };
     recorder.start(1000);
     const startedAt = Date.now();
@@ -133,7 +154,7 @@ export function VoiceRecorder({
       variant='ghost'
       size='icon'
       className='text-muted-foreground rounded-full'
-      disabled={disabled}
+      disabled={disabled || starting}
       onClick={() => void start()}
       aria-label={t('voice.record')}
     >
