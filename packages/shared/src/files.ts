@@ -68,7 +68,12 @@ const FILE_TYPES: Record<FileKind, { mediaTypes: Record<string, string>; extensi
     },
   },
   video: {
-    mediaTypes: { 'video/mp4': 'video/mp4', 'video/quicktime': 'video/quicktime', 'video/webm': 'video/webm' },
+    mediaTypes: {
+      'video/mp4': 'video/mp4',
+      'video/x-m4v': 'video/mp4',
+      'video/quicktime': 'video/quicktime',
+      'video/webm': 'video/webm',
+    },
     extensions: { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' },
   },
   text: {
@@ -148,27 +153,43 @@ export const DOCUMENT_ACCEPT = acceptOf(KINDS.filter((kind) => !MEDIA_KINDS.incl
   .filter((entry) => !ANDROID_MEDIA_EXTENSIONS.includes(entry))
   .join(',');
 
+/** Types servers give any file they do not describe: the extension says what it is. */
+const GENERIC_TYPES = [
+  'application/octet-stream',
+  'binary/octet-stream',
+  'application/force-download',
+  'application/x-download',
+  'application/download',
+];
+
 /**
- * `null`: not a file the app reads. A known media type wins; an unknown or empty one falls back to the extension. A
- * text extension wins over any media type: browsers name code files oddly (`.ts` as `video/mp2t`), and text is only
- * read, never run.
+ * `null`: not a file the app reads. A known media type wins; an unknown, empty or generic one falls back to the
+ * extension. A text extension wins over any media type: browsers name code files oddly (`.ts` as `video/mp2t`), and
+ * text is only read, never run.
  */
 export function fileKindOf(name: string, mediaType: string): FileKind | null {
   const type = bareType(mediaType);
-  const byType = KINDS.find((kind) => FILE_TYPES[kind].mediaTypes[type]);
+  const byType = KINDS.find((kind) => own(FILE_TYPES[kind].mediaTypes, type));
   if (byType) return byType;
   const extension = extensionOf(name);
-  if (FILE_TYPES.text.extensions[extension]) return 'text';
-  if (type && type !== 'application/octet-stream') return null;
-  return KINDS.find((kind) => FILE_TYPES[kind].extensions[extension]) ?? null;
+  if (own(FILE_TYPES.text.extensions, extension)) return 'text';
+  if (type && !GENERIC_TYPES.includes(type)) return null;
+  return KINDS.find((kind) => own(FILE_TYPES[kind].extensions, extension)) ?? null;
 }
 
 /** The media type the app stores and serves for a kind, whatever the browser sent. */
 export function mediaTypeOf(kind: FileKind, name: string, mediaType: string): string {
   const types = FILE_TYPES[kind];
   return (
-    types.mediaTypes[bareType(mediaType)] ?? types.extensions[extensionOf(name)] ?? Object.values(types.mediaTypes)[0]!
+    own(types.mediaTypes, bareType(mediaType)) ??
+    own(types.extensions, extensionOf(name)) ??
+    Object.values(types.mediaTypes)[0]!
   );
+}
+
+/** Only the table's own keys: `constructor` or `toString` are no media type. */
+function own(table: Record<string, string>, key: string): string | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
 }
 
 function bareType(mediaType: string): string {

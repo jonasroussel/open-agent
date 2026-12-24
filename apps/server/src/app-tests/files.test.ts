@@ -394,6 +394,15 @@ describe('files', () => {
     expect(await uploaded(cookie, 'app.ts', 'video/mp2t', 'const a = 1;')).toMatchObject({ kind: 'text' });
   });
 
+  test('a text file saved as UTF-16 is read by its byte order mark', async () => {
+    const cookie = await signIn(ADMIN);
+    const utf16 = new Uint8Array([0xff, 0xfe, ...Buffer.from('Code du portail : 4721', 'utf16le')]);
+    const notes = await uploaded(cookie, 'notes.txt', 'text/plain', utf16);
+    expect(notes).toMatchObject({ kind: 'text' });
+    await chat(cookie, CONVERSATION, [withFile('m1', 'Que dit ce fichier ?', notes)]);
+    expect(JSON.stringify(state.models.fast.doStreamCalls[0]!.prompt)).toContain('Code du portail : 4721');
+  });
+
   test('a message may only attach files of the library', async () => {
     const cookie = await signIn(ADMIN);
     const forged: UIMessage = {

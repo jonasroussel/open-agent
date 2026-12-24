@@ -11,6 +11,8 @@ describe('fileKindOf', () => {
     expect(fileKindOf('message.webm', 'audio/webm;codecs=opus')).toBe('audio');
     expect(fileKindOf('clip.webm', '')).toBe('video');
     expect(fileKindOf('IMG_0042.MOV', 'video/quicktime')).toBe('video');
+    expect(fileKindOf('clip.m4v', 'video/x-m4v')).toBe('video');
+    expect(mediaTypeOf('video', 'clip.m4v', 'video/x-m4v')).toBe('video/mp4');
   });
 
   test('reads code and data files as text, whatever the browser calls them', () => {
@@ -26,6 +28,24 @@ describe('fileKindOf', () => {
     expect(fileKindOf('drawing.svg', 'image/svg+xml')).toBeNull();
     expect(fileKindOf('old.doc', 'application/msword')).toBeNull();
     expect(fileKindOf('film.avi', 'video/x-msvideo')).toBeNull();
+  });
+
+  test('a generic download type falls back to the extension', () => {
+    for (const type of [
+      'binary/octet-stream',
+      'application/force-download',
+      'application/x-download',
+      'application/download',
+    ]) {
+      expect(fileKindOf('bail.pdf', type)).toBe('pdf');
+    }
+  });
+
+  test('a name or a type matching an inherited object key is no known file', () => {
+    expect(fileKindOf('x.constructor', '')).toBeNull();
+    expect(fileKindOf('x.__proto__', 'application/octet-stream')).toBeNull();
+    expect(fileKindOf('notes.pdf', 'constructor')).toBeNull();
+    expect(mediaTypeOf('text', 'x.constructor', 'constructor')).toBe('text/plain');
   });
 });
 

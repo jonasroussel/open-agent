@@ -321,7 +321,7 @@ export class Library {
       case 'video':
         return [{ type: 'media', name: ORIGINAL, mediaType }];
       case 'text': {
-        const text = new TextDecoder().decode(bytes);
+        const text = new TextDecoder(textEncodingOf(bytes)).decode(bytes);
         // Any extension reads as text: a binary file under a code file's name is not text.
         if (text.includes('\u0000')) throw new UnreadableDocument('Not a text file.');
         return text.trim() ? [{ type: 'text', text }] : [];
@@ -360,6 +360,13 @@ export class Library {
       }
     }
   }
+}
+
+/** UTF-16 by its byte order mark; anything else as UTF-8, whose decoder drops its own mark. */
+function textEncodingOf(bytes: Uint8Array): 'utf-16le' | 'utf-16be' | 'utf-8' {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return 'utf-16le';
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return 'utf-16be';
+  return 'utf-8';
 }
 
 /** Why the model does not get a recording or a video, in French as everything it reads; `null`: it gets it. */
