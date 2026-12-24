@@ -7,8 +7,7 @@ export async function up(knex: Knex): Promise<void> {
   });
 }
 
+/** Raw: knex's `dropColumn` rebuilds the table, and dropping `conversations` deletes every message by cascade. */
 export async function down(knex: Knex): Promise<void> {
-  await knex.schema.alterTable('conversations', (table) => {
-    table.dropColumn('ephemeral');
-  });
+  await knex.raw('ALTER TABLE conversations DROP COLUMN ephemeral');
 }

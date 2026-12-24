@@ -7,8 +7,7 @@ export async function up(knex: Knex): Promise<void> {
   });
 }
 
+/** Raw: knex's `dropColumn` rebuilds the table, and dropping `users` deletes everyone's conversations by cascade. */
 export async function down(knex: Knex): Promise<void> {
-  await knex.schema.alterTable('users', (table) => {
-    table.dropColumn('monthly_quota_usd');
-  });
+  await knex.raw('ALTER TABLE users DROP COLUMN monthly_quota_usd');
 }
