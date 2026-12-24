@@ -66,11 +66,13 @@ export function ModelList({
                 model.id === current && 'bg-secondary hover:bg-secondary',
               )}
             >
-              <span className='grid min-w-0 flex-1'>
-                <span className='truncate text-sm font-medium'>{model.name}</span>
-                <span className='text-muted-foreground truncate font-mono text-xs'>{model.id}</span>
+              <span className='flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3'>
+                <span className='grid min-w-0 sm:flex-1'>
+                  <span className='truncate text-sm font-medium'>{model.name}</span>
+                  <span className='text-muted-foreground truncate font-mono text-xs'>{model.id}</span>
+                </span>
+                <span className='text-muted-foreground shrink-0 text-xs'>{price(model)}</span>
               </span>
-              <span className='text-muted-foreground shrink-0 text-xs'>{price(model)}</span>
               {model.id === current && <Check className='text-primary size-4 shrink-0' />}
             </button>
           </li>
