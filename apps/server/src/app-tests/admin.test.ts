@@ -20,6 +20,7 @@ import {
   chat,
   open,
   CONVERSATION,
+  plainAnalysis,
   quotaOf,
   rulesOf,
   state,
@@ -39,6 +40,35 @@ async function settingsOf(cookie: string): Promise<AdminSettingsResponse> {
 /** How much the model's calls were set to think. */
 const thinkingOf = (modelId: string) =>
   new Set(state.thinking.filter((choice) => choice.modelId === modelId).map((choice) => choice.thinking));
+
+const setPersonalModel = (cookie: string, userId: number, role: string, modelId: unknown) =>
+  call(`/api/admin/users/${userId}/models/${role}`, { method: 'PUT', body: { modelId }, cookie });
+
+async function personalModelsOf(cookie: string, userId: number): Promise<AdminUserDto['models']> {
+  const { users } = (await (await call('/api/admin/users', { cookie })).json()) as ListAdminUsersResponse;
+  return users.find((user) => user.id === userId)!.models;
+}
+
+/** The models that answered a message sent in a new conversation, and those of its hidden calls. */
+async function modelsUsed(cookie: string) {
+  const id = crypto.randomUUID();
+  expect((await chat(cookie, id, [userMessage('m1', 'Bonjour')])).status).toBe(200);
+  const events: { purpose: string; model: string }[] = await state
+    .database('usage_events')
+    .where({ conversation_id: id })
+    .select('purpose', 'model');
+  const answers = events.filter((event) => event.purpose === 'answer').map((event) => event.model);
+  const hidden = events.filter((event) => event.purpose !== 'answer').map((event) => event.model);
+  return { answers, hidden: new Set(hidden) };
+}
+
+async function withAna() {
+  const admin = await signIn(ADMIN);
+  const { user } = await invite(admin, 'ana@example.com');
+  return { admin, ana: await signIn('ana@example.com'), anaId: user.id };
+}
+
+const refusal = async (response: Response) => [response.status, await errorOf(response)];
 
 describe('admin settings', () => {
   test('the admin switches a role to another model, checked against OpenRouter, and the next answers use it', async () => {
@@ -119,6 +149,93 @@ describe('admin settings', () => {
     const change = await state.database('memory_rule_changes').orderBy('id', 'desc').first('operation', 'source');
     expect(change).toEqual({ operation: 'delete', source: 'admin' });
     expect((await call('/api/admin/settings', { cookie: anaCookie })).status).toBe(403);
+  });
+});
+
+describe("a person's own models", () => {
+  test('the model picked for a person answers them alone, until `null` brings the general setting back', async () => {
+    const { admin, ana, anaId } = await withAna();
+    const saved = await setPersonalModel(admin, anaId, 'fast', ' vendor/newer-model ');
+    expect(saved.status).toBe(200);
+    expect((await saved.json()) as AdminUserDto).toMatchObject({
+      id: anaId,
+      models: { fast: 'vendor/newer-model', reasoning: null },
+    });
+    expect((await modelsUsed(ana)).answers).toEqual(['vendor/newer-model']);
+    expect((await modelsUsed(admin)).answers).toEqual(['fast-model']);
+
+    state.modelList = null;
+    expect((await setPersonalModel(admin, anaId, 'fast', null)).status).toBe(200);
+    expect(await personalModelsOf(admin, anaId)).toEqual({ fast: null, reasoning: null });
+    expect((await modelsUsed(ana)).answers).toEqual(['fast-model']);
+  });
+
+  test('the same model as the general setting stays theirs when the general setting changes', async () => {
+    const { admin, ana, anaId } = await withAna();
+    expect((await setPersonalModel(admin, anaId, 'fast', 'fast-model')).status).toBe(200);
+    await call('/api/admin/settings/models/fast', {
+      method: 'PUT',
+      body: { modelId: 'vendor/newer-model' },
+      cookie: admin,
+    });
+    expect((await modelsUsed(ana)).answers).toEqual(['fast-model']);
+    expect((await modelsUsed(admin)).answers).toEqual(['vendor/newer-model']);
+  });
+
+  test('a reasoning choice leaves the fast role and the hidden calls to the general setting', async () => {
+    const { admin, ana, anaId } = await withAna();
+    expect((await setPersonalModel(admin, anaId, 'reasoning', 'vendor/always-thinking')).status).toBe(200);
+    expect(await modelsUsed(ana)).toEqual({ answers: ['fast-model'], hidden: new Set(['background-model']) });
+
+    state.analysis = plainAnalysis({ route: 'reasoning' });
+    expect(await modelsUsed(ana)).toEqual({
+      answers: ['vendor/always-thinking'],
+      hidden: new Set(['background-model']),
+    });
+    expect(thinkingOf('vendor/always-thinking')).toEqual(new Set(['medium']));
+  });
+
+  test('refused: an unknown or unsuitable model, a common role, an unknown person, anyone but the admin, a list out of reach', async () => {
+    const { admin, ana, anaId } = await withAna();
+    expect(await refusal(await setPersonalModel(admin, anaId, 'fast', 'vendor/unknown'))).toEqual([
+      404,
+      'model_not_found',
+    ]);
+    // It answers everyday messages, but cannot think.
+    expect(await refusal(await setPersonalModel(admin, anaId, 'reasoning', 'vendor/newer-model'))).toEqual([
+      422,
+      'model_unsuitable',
+    ]);
+    expect(await refusal(await setPersonalModel(admin, anaId, 'background', 'fast-model'))).toEqual([
+      400,
+      'invalid_request',
+    ]);
+    expect(await refusal(await setPersonalModel(admin, anaId, 'fast', undefined))).toEqual([400, 'invalid_request']);
+    expect(await refusal(await setPersonalModel(admin, 999, 'fast', 'fast-model'))).toEqual([404, 'not_found']);
+    expect(await refusal(await setPersonalModel(ana, anaId, 'fast', 'fast-model'))).toEqual([403, 'not_admin']);
+    state.modelList = null;
+    expect(await refusal(await setPersonalModel(admin, anaId, 'fast', 'fast-model'))).toEqual([
+      503,
+      'model_unavailable',
+    ]);
+
+    expect(await personalModelsOf(admin, anaId)).toEqual({ fast: null, reasoning: null });
+  });
+
+  test('a choice gone from the list, or no longer suitable, gives way to the general setting but is kept; without the list it answers', async () => {
+    const { admin, ana, anaId } = await withAna();
+    const picked = 'vendor/newer-model';
+    await setPersonalModel(admin, anaId, 'fast', picked);
+    const offered = state.modelList!;
+
+    state.modelList = offered.filter((model) => model.id !== picked);
+    expect((await modelsUsed(ana)).answers).toEqual(['fast-model']);
+    state.modelList = offered.map((model) => (model.id === picked ? { ...model, capabilities: ['text'] } : model));
+    expect((await modelsUsed(ana)).answers).toEqual(['fast-model']);
+    expect((await personalModelsOf(admin, anaId)).fast).toBe(picked);
+
+    state.modelList = null;
+    expect((await modelsUsed(ana)).answers).toEqual([picked]);
   });
 });
 

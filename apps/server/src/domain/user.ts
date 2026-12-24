@@ -3,6 +3,7 @@ import {
   personNameOf,
   type Locale,
   type PersonDto,
+  type PersonalModelRole,
   type UserRole,
   type UserStatus,
 } from '@open-agent/shared';
@@ -23,6 +24,8 @@ export type User = {
   monthlyQuotaUsd: number | null;
   /** Their own OpenRouter key: it pays for their calls, which then no longer count against the quota. */
   ownKey: OwnKey | null;
+  /** The models the admin picked for them; `null`: the general setting. */
+  models: Record<PersonalModelRole, string | null>;
 };
 
 /** Encrypted at rest; only `SecretBox` reads it back. */

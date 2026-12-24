@@ -9,6 +9,7 @@ import type { Conversations } from '../../application/conversations.ts';
 import type { Library } from '../../application/library.ts';
 import type { Memory } from '../../application/memory.ts';
 import type { MessageMemory } from '../../application/message-memory.ts';
+import type { Models } from '../../application/models.ts';
 import type { OwnKeys } from '../../application/own-keys.ts';
 import type { ChangeFeed } from '../../application/ports/change-feed.ts';
 import type { ModelDirectory } from '../../application/ports/model-catalog.ts';
@@ -47,6 +48,7 @@ export type HttpDependencies = {
   artifacts: Artifacts;
   settings: Settings;
   modelDirectory: ModelDirectory;
+  models: Models;
   ownKeys: OwnKeys;
   changes: ChangeFeed;
   /** Behind the reverse proxy: `x-forwarded-for` names the client. */
@@ -82,6 +84,7 @@ export function createRoutes({
   artifacts,
   settings,
   modelDirectory,
+  models,
   ownKeys,
   changes,
   trustProxy,
@@ -143,7 +146,7 @@ export function createRoutes({
       },
     },
 
-    ...createAdminRoutes({ signedInUser, userAccess, quotas }),
+    ...createAdminRoutes({ signedInUser, userAccess, quotas, models }),
     ...createAdminSettingsRoutes({ signedInUser, settings, modelDirectory, userAccess, memory }),
     ...createChatRoutes({ signedInUser, conversations, sharing, chatTurns, quotas, userAccess }),
     ...createMemoryRoutes({ signedInUser, memory, messageMemory }),

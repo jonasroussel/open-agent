@@ -1,4 +1,4 @@
-import type { Locale, UserRole } from '@open-agent/shared';
+import type { Locale, PersonalModelRole, UserRole } from '@open-agent/shared';
 
 import type { OwnKey, User } from './user.ts';
 
@@ -22,4 +22,6 @@ export interface UserRepository {
   setName(id: number, name: string | null): Promise<void>;
   /** `null` forgets it. */
   setOwnKey(id: number, ownKey: OwnKey | null): Promise<void>;
+  /** `null`: the general setting again. */
+  setModel(id: number, role: PersonalModelRole, modelId: string | null): Promise<void>;
 }

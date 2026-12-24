@@ -1,6 +1,7 @@
 import { API_ROUTES, isLocale, type InviteUserResponse, type ListAdminUsersResponse } from '@open-agent/shared';
 import type { BunRequest } from 'bun';
 
+import type { Models } from '../../application/models.ts';
 import type { Quotas } from '../../application/quotas.ts';
 import type { UserAccess } from '../../application/user-access.ts';
 import type { User } from '../../domain/user.ts';
@@ -11,7 +12,11 @@ export type AdminHttpDependencies = {
   signedInUser: (request: BunRequest) => Promise<User | null>;
   userAccess: UserAccess;
   quotas: Quotas;
+  models: Models;
 };
+
+/** Why a model was refused, for a role or for one person. */
+export const MODEL_STATUS = { invalid_request: 400, model_not_found: 404, model_unsuitable: 422 } as const;
 
 /** Checked on every request: a revoked or demoted admin loses the panel at once. */
 export function adminOnly(signedInUser: (request: BunRequest) => Promise<User | null>) {
@@ -23,7 +28,7 @@ export function adminOnly(signedInUser: (request: BunRequest) => Promise<User | 
   };
 }
 
-export function createAdminRoutes({ signedInUser, userAccess, quotas }: AdminHttpDependencies) {
+export function createAdminRoutes({ signedInUser, userAccess, quotas, models }: AdminHttpDependencies) {
   const withAdmin = adminOnly(signedInUser);
   const adminUserDto = async (user: User) => toAdminUserDto(user, await quotas.of(user));
 
@@ -68,6 +73,21 @@ export function createAdminRoutes({ signedInUser, userAccess, quotas }: AdminHtt
           const result = await userAccess.revoke(admin, userId);
           if (result.ok) return new Response(null, { status: 204 });
           return error(result.reason, result.reason === 'not_found' ? 404 : 409);
+        }),
+    },
+
+    [API_ROUTES.adminUserModel]: {
+      PUT: (request: BunRequest<typeof API_ROUTES.adminUserModel>) =>
+        withAdmin(request, async () => {
+          const userId = Number(request.params.userId);
+          if (!Number.isInteger(userId)) return error('not_found', 404);
+          const body = await readJson(request);
+          const result = await models.setPersonal(userId, request.params.role, body?.modelId).catch(() => null);
+          if (!result) return error('model_unavailable', 503);
+          if (!result.ok) {
+            return error(result.reason, result.reason === 'not_found' ? 404 : MODEL_STATUS[result.reason]);
+          }
+          return Response.json(await adminUserDto(result.user));
         }),
     },
   };

@@ -141,7 +141,7 @@ export async function createApp(
     clock,
     options.defaultModels,
   );
-  const roleModels = new Models(models, settings, secrets, modelDirectory);
+  const roleModels = new Models(models, settings, secrets, modelDirectory, users);
   const reconciler = new MemoryReconciler(roleModels, usage, settings);
   if (options.adminEmail) await userAccess.ensureAdmin(options.adminEmail);
 
@@ -191,6 +191,7 @@ export async function createApp(
     settings,
     modelDirectory,
     changes,
+    models: roleModels,
     ownKeys: new OwnKeys(users, secrets, keyChecker, clock),
   });
 }

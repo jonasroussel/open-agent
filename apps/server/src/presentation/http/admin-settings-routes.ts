@@ -12,7 +12,7 @@ import type { ModelDirectory } from '../../application/ports/model-catalog.ts';
 import type { Settings } from '../../application/settings.ts';
 import type { UserAccess } from '../../application/user-access.ts';
 import type { User } from '../../domain/user.ts';
-import { adminOnly } from './admin-routes.ts';
+import { adminOnly, MODEL_STATUS } from './admin-routes.ts';
 import { error, readJson } from './http.ts';
 import { toMemoryRuleDto } from './presenters.ts';
 
@@ -23,8 +23,6 @@ export type AdminSettingsHttpDependencies = {
   userAccess: UserAccess;
   memory: Memory;
 };
-
-const MODEL_STATUS = { invalid_request: 400, model_not_found: 404, model_unsuitable: 422 } as const;
 
 /** The admin page's settings: the model of each role, the prompts, and a person's memory. */
 export function createAdminSettingsRoutes({
