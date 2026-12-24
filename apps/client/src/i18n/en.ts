@@ -234,7 +234,7 @@ export const en = {
     title: 'Settings',
     models: 'Models',
     modelsDescription:
-      'Which OpenRouter model each kind of call uses. A change applies to the next message, for everyone.',
+      'Which OpenRouter model each kind of call uses. A change applies to the next message, except for people with a model chosen for that role.',
     role: {
       fast: 'Everyday answers',
       reasoning: 'Answers that need thinking',
@@ -383,6 +383,8 @@ export const en = {
     },
     adminBadge: 'Admin',
     ownKeyBadge: 'Own key',
+    ownModelBadge: 'Dedicated model',
+    modelGoneBadge: 'Model unavailable',
     you: 'You',
     lastSignIn: 'Last sign-in: {{date}}',
     neverSignedIn: 'Never signed in',
@@ -408,6 +410,15 @@ export const en = {
     quotaTitle: 'Monthly quota for {{email}}',
     quotaDescription: 'In dollars per month. The change applies at once, this month included.',
     quotaLabel: 'Quota in $',
+    chooseModels: 'Choose their models',
+    modelsTitle: 'Models for {{email}}',
+    modelsDescription:
+      'The models that answer this person. A change is for them only and applies to their next message.',
+    modelsOwnKey: 'This person pays for these models with their own OpenRouter key.',
+    followsGeneral: 'Follows the general setting',
+    backToGeneral: 'Back to the general setting',
+    backToModels: 'Back',
+    modelGone: 'This model is no longer available for these answers. The general setting is used instead.',
     save: 'Save',
   },
   errors: {

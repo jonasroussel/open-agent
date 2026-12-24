@@ -97,8 +97,9 @@ runs before every answer, so it must stay fast) returns:
 - `webSearch`: whether the answer needs facts from the web; when true, the first step must search.
 
 The rules and examples sit in the instructions: OpenRouter does not show the schema's field descriptions to the model.
-When the pre-pass fails, the user gets the `fast` answer to their own words. The user never picks a model; the answer
-shows a "Deep thinking" line, pulsing while the model thinks, with its reasoning folded underneath.
+When the pre-pass fails, the user gets the `fast` answer to their own words. The user never picks a model (the admin
+may pick one for them, see Admin panel); the answer shows a "Deep thinking" line, pulsing while the model thinks, with
+its reasoning folded underneath.
 
 ### Memory: "never the same mistake twice"
 
@@ -472,8 +473,9 @@ A conversation shared with other people of the app, who all write to the assista
   Decline). Joining shows the **whole history**, the dialog says so before inviting.
 - **Roles:** everyone in it renames it and pins it for themselves; only its owner invites, removes people and deletes
   it (for everyone). A member leaves it. Shared conversations (the owner's too) sit under « Partagées » in the sidebar.
-- **Who pays, whose memory:** each message is the sender's: their quota or own key, their memory rules and commands.
-  A memory notice shows only to the person whose memory changed; « Remember » works on one's own messages only.
+- **Who pays, whose memory:** each message is the sender's: their models, their quota or own key, their memory rules
+  and commands. A memory notice shows only to the person whose memory changed; « Remember » works on one's own
+  messages only.
 - **The model knows who writes:** each user message reaches it as « [name] … », and the instructions name everyone in
   it and the person it answers.
 - **One answer at a time** (as in every conversation): the server saves the sender's message at once, tells everyone in it through
@@ -499,10 +501,11 @@ computer (hidden below the `md` breakpoint).
   sends the first message (text and files) to two new conversations at once: the left one as usual, the right one with
   `comparison: { with: <left id>, modelId }` (`ComparisonRequest`). Every later message goes to both.
 - **Two conversations:** each keeps its own history and runs its own pre-analysis, so each may ask its own
-  clarifying question. The left one is the usual assistant (the admin's settings, the route the pre-analysis picks).
-  The right one is answered by the picked model on both routes, thinking (`medium`) on the reasoning route only when
-  the model has `reasoning`, else as on the fast one; its pre-analysis, the images and the making tools use the
-  settings. Each answer's cost is recorded under the model that made it, paid by the own key when there is one.
+  clarifying question. The left one is the usual assistant (the admin's settings, with the models picked for themselves
+  if any, and the route the pre-analysis picks). The right one is answered by the picked model on both routes, thinking
+  (`medium`) on the reasoning route only when the model has `reasoning`, else as on the fast one; its pre-analysis, the
+  images and the making tools use the settings. Each answer's cost is recorded under the model that made it, paid by
+  the own key when there is one.
 - **Stored:** the right thread is a conversation with `compared_with` (the left id, no foreign key: either request may
   arrive first) and `model_id`. The server refuses (`400 invalid_request`) a comparison from someone else than the
   admin, with a model unknown or without tools, with an ephemeral request, or naming a conversation that is not the
@@ -527,6 +530,13 @@ computer (hidden below the `md` breakpoint).
   `image` (`missingCapabilities`). The server checks it again on save. Capabilities also hold `audio`, `video` and
   `file` (OpenRouter's `input_modalities`): what an answer may send the model (see Files and photos). The price shown
   is the text's: an image costs about 0.03 $ more.
+- **A person's own models (people page):** the admin may pick a person's model for `fast` and for `reasoning`, each
+  apart, from their next message; without a choice, the Settings page's model answers. `background` and `image` stay
+  common to everyone. Same list and same check on save as the Settings page. Picking the same model as the general one
+  is kept as a choice; "back to the general setting" removes it. A choice gone from OpenRouter's list, or that no
+  longer suits the role, is kept but not used: the general model answers and the people page shows an alert. When the
+  list cannot be reached, the choice is used. Someone with their own key pays for the picked model, and the dialog says
+  so. No extra cost limit: the monthly quota is the limit.
 - **Thinking:** one rule in `Models`, for the roles and the comparison's pick: the reasoning role thinks `medium` when
   the model can reason; otherwise thinking is off, or `low` when the model cannot turn it off (OpenRouter's
   `reasoning.mandatory`, as Gemini 4: efforts `low` to `xhigh` only). When the model list cannot be reached, the
@@ -629,7 +639,7 @@ Same layout and tooling as `inscript-carte`.
 
 | Table | Holds |
 | --- | --- |
-| `users` | email, name given by the admin (`null`: the start of the email), role, locale, invited at/by, last sign-in, revoked at, monthly quota in USD (`null`: the default), own OpenRouter key (sealed) and when it was added |
+| `users` | email, name given by the admin (`null`: the start of the email), role, locale, invited at/by, last sign-in, revoked at, monthly quota in USD (`null`: the default), own OpenRouter key (sealed) and when it was added, the models the admin picked for them (`fast_model`, `reasoning_model`; `null`: the general setting) |
 | `sign_in_requests` | user, token hash, code hash (none for invitations), code tries, the locale the form asked for, expiry, used at |
 | `sessions` | token hash, user, expiry |
 | `conversations` | id chosen by the client (UUID), user (its owner), title, pinned (by the owner), ephemeral, the left conversation a comparison's right thread is compared with (`compared_with`, indexed), the model that answers it (`model_id`), created/updated at |

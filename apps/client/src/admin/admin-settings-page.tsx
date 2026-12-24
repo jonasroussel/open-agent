@@ -2,7 +2,6 @@ import {
   API_ROUTES,
   apiPath,
   MAX_PROMPT_LENGTH,
-  missingCapabilities,
   MODEL_ROLES,
   PROMPT_NAMES,
   type ModelInfoDto,
@@ -23,7 +22,7 @@ import { api, type ApiErrorCode } from '@/lib/api.ts';
 import { usePageTitle } from '@/shell/page-title.tsx';
 
 import { adminModelsQuery, adminSettingsQuery } from './admin-settings-query.ts';
-import { ModelList, price } from './model-list.tsx';
+import { ModelList, price, suitsRole } from './model-list.tsx';
 
 /** "Settings", for the admin: the model of each role and the three prompts, changed without a restart. */
 export function AdminSettingsPage() {
@@ -124,7 +123,6 @@ function ModelPicker({
   const queryClient = useQueryClient();
   const [error, setError] = useState<ApiErrorCode | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
-  const suitable = (model: ModelInfoDto) => missingCapabilities(role, model.capabilities).length === 0;
 
   async function choose(id: string) {
     setSaving(id);
@@ -142,7 +140,12 @@ function ModelPicker({
           <DialogTitle>{t('settings.pickTitle', { role: t(`settings.role.${role}`) })}</DialogTitle>
           <DialogDescription>{t(`settings.requirement.${role}`)}</DialogDescription>
         </DialogHeader>
-        <ModelList suitable={suitable} current={current} disabled={saving !== null} onChoose={(id) => void choose(id)}>
+        <ModelList
+          suitable={(model) => suitsRole(role, model)}
+          current={current}
+          disabled={saving !== null}
+          onChoose={(id) => void choose(id)}
+        >
           {error && <AlertMessage text={t(`errors.${error}`)} />}
         </ModelList>
       </DialogContent>

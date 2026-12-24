@@ -390,7 +390,7 @@ export class ChatTurns {
           // Sent first: the badge "Deep thinking" shows while the model thinks. A resumed question gets its route.
           writer.write({ type: 'start', messageId, messageMetadata: metadata });
 
-          // The right thread of a comparison answers with the model the admin picked; everything else is the settings'.
+          // The right thread of a comparison answers with the model the admin picked for it.
           const choice = conversation.modelId
             ? await this.#models.choosePicked(analysis.route, conversation.modelId, user)
             : await this.#models.choose(analysis.route, user);

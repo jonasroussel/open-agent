@@ -37,6 +37,7 @@ export function toAdminUserDto(user: User, quota: Quota): AdminUserDto {
     monthCostUsd: quota.usedUsd,
     monthlyQuotaUsd: quota.limitUsd,
     ownKey: quota.ownKey,
+    models: user.models,
   };
 }
 

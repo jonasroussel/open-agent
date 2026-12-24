@@ -64,6 +64,8 @@ type State = {
   keysUsed: (string | null)[];
   /** How much each model call was set to think, in order. */
   thinking: { modelId: string; thinking: Thinking }[];
+  /** What OpenRouter offers; `null`: its list cannot be reached. */
+  modelList: ModelInfo[] | null;
   keyAccepted: boolean | null;
   /** OpenRouter refuses the users' own keys during the answer. */
   ownKeyRefused: boolean;
@@ -312,6 +314,7 @@ export function useApp() {
     state.answerHeld = null;
     state.keysUsed = [];
     state.thinking = [];
+    state.modelList = MODEL_LIST;
     state.keyAccepted = true;
     state.ownKeyRefused = false;
     state.sent = [];
@@ -342,7 +345,12 @@ export function useApp() {
           clock,
           mailer,
           models: fakeModels(),
-          modelDirectory: { list: async () => MODEL_LIST },
+          modelDirectory: {
+            list: async () => {
+              if (!state.modelList) throw new Error('OpenRouter answered 503');
+              return state.modelList;
+            },
+          },
           keyChecker: {
             accepts: async () => {
               if (state.keyAccepted === null) throw new Error('OpenRouter answered 503');
@@ -451,6 +459,9 @@ export async function invite(adminCookie: string, email: string): Promise<Invite
   expect(response.status).toBe(200);
   return (await response.json()) as InviteUserResponse;
 }
+
+export const setPersonalModel = (cookie: string, userId: number, role: string, modelId: unknown) =>
+  call(`/api/admin/users/${userId}/models/${role}`, { method: 'PUT', body: { modelId }, cookie });
 
 export async function errorOf(response: Response): Promise<ApiError['error']> {
   return ((await response.json()) as ApiError).error;

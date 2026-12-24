@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { CommandDto, ListCommandsResponse, ListConversationsResponse, SearchResponse } from '@open-agent/shared';
+import type {
+  CommandDto,
+  ListCommandsResponse,
+  ListConversationsResponse,
+  SearchResponse,
+  SessionResponse,
+} from '@open-agent/shared';
 import type { UIMessage } from 'ai';
 
 import {
@@ -12,6 +18,7 @@ import {
   open,
   plainAnalysis,
   rulesOf,
+  setPersonalModel,
   signIn,
   state,
   textOfMessage,
@@ -87,6 +94,15 @@ describe('comparison', () => {
       'Voici une lettre de résiliation.',
     ]);
     expect((await open(cookie, LEFT)).messages.map((message) => textOfMessage(message))).toContain('Plus court.');
+  });
+
+  test("the left thread answers with the admin's own model, the right one still with the picked one", async () => {
+    const cookie = await signIn(ADMIN);
+    const { user } = (await (await call('/api/session', { cookie })).json()) as SessionResponse;
+    expect((await setPersonalModel(cookie, user.id, 'fast', 'vendor/always-thinking')).status).toBe(200);
+    await compare(cookie, 'Bonjour');
+    expect(await answerModels(LEFT)).toEqual(['vendor/always-thinking']);
+    expect(await answerModels(RIGHT)).toEqual([PICKED]);
   });
 
   test('only the left conversation is listed, with its right thread; search skips the right; deleting the left deletes both', async () => {

@@ -1,4 +1,4 @@
-import type { ModelInfoDto } from '@open-agent/shared';
+import { missingCapabilities, type ModelInfoDto, type ModelRole } from '@open-agent/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Check } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -15,6 +15,10 @@ export function price(model: ModelInfoDto): string {
   if (model.inputPrice === null || model.outputPrice === null) return i18n.t('settings.variablePrice');
   const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
   return i18n.t('settings.price', { input: format.format(model.inputPrice), output: format.format(model.outputPrice) });
+}
+
+export function suitsRole(role: ModelRole, model: ModelInfoDto): boolean {
+  return missingCapabilities(role, model.capabilities).length === 0;
 }
 
 /** Routers, whose price depends on the model they pick, come after the priced models. */
@@ -66,11 +70,13 @@ export function ModelList({
                 model.id === current && 'bg-secondary hover:bg-secondary',
               )}
             >
-              <span className='grid min-w-0 flex-1'>
-                <span className='truncate text-sm font-medium'>{model.name}</span>
-                <span className='text-muted-foreground truncate font-mono text-xs'>{model.id}</span>
+              <span className='flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3'>
+                <span className='grid min-w-0 sm:flex-1'>
+                  <span className='truncate text-sm font-medium'>{model.name}</span>
+                  <span className='text-muted-foreground truncate font-mono text-xs'>{model.id}</span>
+                </span>
+                <span className='text-muted-foreground shrink-0 text-xs'>{price(model)}</span>
               </span>
-              <span className='text-muted-foreground shrink-0 text-xs'>{price(model)}</span>
               {model.id === current && <Check className='text-primary size-4 shrink-0' />}
             </button>
           </li>

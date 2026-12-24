@@ -183,7 +183,7 @@ describe('migration 0021', () => {
   test('an old ask_user question becomes an ask surface, its answer an action', async () => {
     const cookie = await signIn(ADMIN);
     await chat(cookie, CONVERSATION, [userMessage('m1', 'Résilie mon abonnement.')]);
-    await state.database.migrate.down();
+    await state.database.migrate.down({ name: '0021-a2ui-questions' });
     const [row] = await state.database('messages').where({ role: 'assistant' }).select('id', 'content');
     const old = {
       ...JSON.parse(row.content),
@@ -231,7 +231,7 @@ describe('migration 0021', () => {
   test('an old question still streaming or refused by its schema only changes type, its input kept, both ways', async () => {
     const cookie = await signIn(ADMIN);
     await chat(cookie, CONVERSATION, [userMessage('m1', 'Résilie mon abonnement.')]);
-    await state.database.migrate.down();
+    await state.database.migrate.down({ name: '0021-a2ui-questions' });
     const [row] = await state.database('messages').where({ role: 'assistant' }).select('id', 'content');
     const refused = {
       type: 'tool-ask_user',
@@ -260,7 +260,7 @@ describe('migration 0021', () => {
       { ...streaming, type: 'tool-ask' },
     ] as typeof parts);
 
-    await state.database.migrate.down();
+    await state.database.migrate.down({ name: '0021-a2ui-questions' });
     const [back] = await state.database('messages').where({ id: row.id }).select('content');
     expect(JSON.parse(back.content).parts.slice(1)).toEqual([refused, streaming]);
   });

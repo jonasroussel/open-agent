@@ -5,6 +5,10 @@ export type ModelRole = ChatRole | 'image';
 
 export const MODEL_ROLES: readonly ModelRole[] = ['fast', 'reasoning', 'background', 'image'];
 
+/** The roles whose model the admin may also pick for one person; the hidden calls and the images stay common. */
+export type PersonalModelRole = 'fast' | 'reasoning';
+export const PERSONAL_MODEL_ROLES: readonly PersonalModelRole[] = ['fast', 'reasoning'];
+
 /** The admin page edits these prompts; each has a default in the server's code. */
 export type PromptName = 'assistant' | 'preAnalysis' | 'memory';
 

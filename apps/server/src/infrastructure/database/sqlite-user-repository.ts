@@ -1,4 +1,4 @@
-import type { Locale, UserRole } from '@open-agent/shared';
+import type { Locale, PersonalModelRole, UserRole } from '@open-agent/shared';
 import type { Knex } from 'knex';
 
 import type { NewUser, UserRepository } from '../../domain/user-repository.ts';
@@ -16,6 +16,8 @@ type UserRow = {
   monthly_quota_usd: number | null;
   own_key_sealed: string | null;
   own_key_added_at: string | null;
+  fast_model: string | null;
+  reasoning_model: string | null;
 };
 
 const COLUMNS = [
@@ -30,7 +32,11 @@ const COLUMNS = [
   'monthly_quota_usd',
   'own_key_sealed',
   'own_key_added_at',
+  'fast_model',
+  'reasoning_model',
 ] as const;
+
+const MODEL_COLUMNS = { fast: 'fast_model', reasoning: 'reasoning_model' } as const;
 
 export class SqliteUserRepository implements UserRepository {
   readonly #database: Knex;
@@ -70,6 +76,7 @@ export class SqliteUserRepository implements UserRepository {
       revokedAt: null,
       monthlyQuotaUsd: null,
       ownKey: null,
+      models: { fast: null, reasoning: null },
     };
   }
 
@@ -106,6 +113,12 @@ export class SqliteUserRepository implements UserRepository {
       .where({ id })
       .update({ own_key_sealed: ownKey?.sealed ?? null, own_key_added_at: ownKey?.addedAt.toISOString() ?? null });
   }
+
+  async setModel(id: number, role: PersonalModelRole, modelId: string | null): Promise<void> {
+    await this.#database('users')
+      .where({ id })
+      .update({ [MODEL_COLUMNS[role]]: modelId });
+  }
 }
 
 function toUser(row: UserRow): User {
@@ -123,5 +136,6 @@ function toUser(row: UserRow): User {
       row.own_key_sealed && row.own_key_added_at
         ? { sealed: row.own_key_sealed, addedAt: new Date(row.own_key_added_at) }
         : null,
+    models: { fast: row.fast_model, reasoning: row.reasoning_model },
   };
 }

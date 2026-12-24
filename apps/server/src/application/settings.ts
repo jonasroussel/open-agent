@@ -1,20 +1,12 @@
-import {
-  MAX_PROMPT_LENGTH,
-  missingCapabilities,
-  MODEL_ROLES,
-  PROMPT_NAMES,
-  type ModelRole,
-  type PromptName,
-} from '@open-agent/shared';
+import { MAX_PROMPT_LENGTH, MODEL_ROLES, PROMPT_NAMES, type ModelRole, type PromptName } from '@open-agent/shared';
 
 import type { SettingsRepository } from '../domain/settings-repository.ts';
 import { DEFAULT_PROMPTS } from './default-prompts.ts';
+import { checkModel, type ModelCheck } from './model-check.ts';
 import type { Clock } from './ports/clock.ts';
-import type { ModelDirectory, ModelInfo } from './ports/model-catalog.ts';
+import type { ModelDirectory } from './ports/model-catalog.ts';
 
-export type SetModelResult =
-  | { ok: true; model: ModelInfo }
-  | { ok: false; reason: 'invalid_request' | 'model_not_found' | 'model_unsuitable' };
+export type SetModelResult = ModelCheck | { ok: false; reason: 'invalid_request' };
 
 const modelKey = (role: ModelRole) => `model.${role}`;
 const promptKey = (name: PromptName) => `prompt.${name}`;
@@ -84,13 +76,10 @@ export class Settings {
       return { ok: false, reason: 'invalid_request' };
     }
     const id = modelId.trim();
-    const model = (await this.#directory.list()).find((candidate) => candidate.id === id);
-    if (!model) return { ok: false, reason: 'model_not_found' };
-    if (missingCapabilities(role as ModelRole, model.capabilities).length > 0) {
-      return { ok: false, reason: 'model_unsuitable' };
-    }
+    const checked = checkModel(await this.#directory.list(), role as ModelRole, id);
+    if (!checked.ok) return checked;
     await this.#save(modelKey(role as ModelRole), id === this.#defaultModels[role as ModelRole] ? null : id);
-    return { ok: true, model };
+    return checked;
   }
 
   /** `null`, or the default text itself, brings the default back. */

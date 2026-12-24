@@ -3,7 +3,7 @@ import type { UIMessage } from 'ai';
 import type { AskInput, AskOutput, ShowUiInput, ShowUiOutput } from './a2ui.ts';
 import type { FileKind } from './files.ts';
 import type { Locale } from './locale.ts';
-import type { ModelCapability, ModelRole, PromptName } from './settings.ts';
+import type { ModelCapability, ModelRole, PersonalModelRole, PromptName } from './settings.ts';
 
 /** Bun route patterns; the client fills the `:params` with `apiPath`. */
 export const API_ROUTES = {
@@ -20,6 +20,8 @@ export const API_ROUTES = {
   adminUsers: '/api/admin/users',
   /** PATCH `UpdateAdminUserBody`: sets the monthly quota. DELETE: revokes the access and ends every session. */
   adminUser: '/api/admin/users/:userId',
+  /** PUT `UpdateUserModelBody`: a person's own model for a role, checked against OpenRouter. */
+  adminUserModel: '/api/admin/users/:userId/models/:role',
   /** GET: how much of their monthly quota the signed-in user has used, as `QuotaResponse`. */
   quota: '/api/quota',
   /** GET: server-sent events, one `ChangeEvent` per `data:` line, for every change to the signed-in user's data. */
@@ -212,6 +214,8 @@ export type AdminUserDto = {
   monthlyQuotaUsd: number | null;
   /** Pays with their own OpenRouter key: their calls no longer count in `monthCostUsd`, nor against the quota. */
   ownKey: boolean;
+  /** The models the admin picked for them; `null`: the general setting. */
+  models: Record<PersonalModelRole, string | null>;
 };
 
 /** The admin page refuses more: a typo should not open the budget. */
@@ -222,6 +226,9 @@ export const MAX_PERSON_NAME_LENGTH = 40;
 
 /** One change at a time. `name`: empty or `null` gives the email's back. */
 export type UpdateAdminUserBody = { monthlyQuotaUsd: number } | { name: string | null };
+
+/** `null` goes back to the general setting. */
+export type UpdateUserModelBody = { modelId: string | null };
 
 /** Users see a share of their quota, never dollars. */
 export type QuotaResponse = {
