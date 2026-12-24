@@ -1,6 +1,15 @@
 # Our own SearXNG, reachable only by the app: JSON answers on, bot limiter off. Same file in development and
 # production; the secret comes from SEARXNG_SECRET.
-use_default_settings: true
+use_default_settings:
+  engines:
+    # They cannot load here: Ahmia and Torch need Tor, the others a public contact address. The app would not use them
+    # anyway: it reads neither infoboxes (Wikipedia, Wikidata) nor maps.
+    remove:
+      - ahmia
+      - openstreetmap
+      - torch
+      - wikidata
+      - wikipedia
 
 general:
   instance_name: Open Agent search
