@@ -1,4 +1,4 @@
-import type { ModelInfoDto } from '@open-agent/shared';
+import { missingCapabilities, type ModelInfoDto, type ModelRole } from '@open-agent/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Check } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -15,6 +15,10 @@ export function price(model: ModelInfoDto): string {
   if (model.inputPrice === null || model.outputPrice === null) return i18n.t('settings.variablePrice');
   const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
   return i18n.t('settings.price', { input: format.format(model.inputPrice), output: format.format(model.outputPrice) });
+}
+
+export function suitsRole(role: ModelRole, model: ModelInfoDto): boolean {
+  return missingCapabilities(role, model.capabilities).length === 0;
 }
 
 /** Routers, whose price depends on the model they pick, come after the priced models. */

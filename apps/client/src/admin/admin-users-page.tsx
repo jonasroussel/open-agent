@@ -4,6 +4,7 @@ import {
   MAX_MONTHLY_QUOTA_USD,
   MAX_PERSON_NAME_LENGTH,
   normalizeEmail,
+  PERSONAL_MODEL_ROLES,
   personNameOf,
   type AdminUserDto,
   type InviteUserResponse,
@@ -12,7 +13,7 @@ import {
   type UpdateAdminUserBody,
 } from '@open-agent/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookmarkCheck, Gauge, MoreHorizontal, Pencil, Send, Trash2, UserX } from 'lucide-react';
+import { BookmarkCheck, Cpu, Gauge, MoreHorizontal, Pencil, Send, Trash2, UserX } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -51,9 +52,16 @@ import { currentLocale, i18n } from '@/i18n/i18n.ts';
 import { api, apiOrThrow } from '@/lib/api.ts';
 import { usePageTitle } from '@/shell/page-title.tsx';
 
+import { adminModelsQuery } from './admin-settings-query.ts';
+import { isChoiceUnavailable, PersonModelsDialog } from './person-models-dialog.tsx';
+
 const usersQueryKey = [API_ROUTES.adminUsers];
 
 const STATUS_VARIANT = { invited: 'outline', active: 'secondary', revoked: 'destructive' } as const;
+
+function hasOwnModel(user: AdminUserDto): boolean {
+  return PERSONAL_MODEL_ROLES.some((role) => user.models[role] !== null);
+}
 
 export function AdminUsersPage() {
   const { t } = useTranslation();
@@ -72,6 +80,13 @@ export function AdminUsersPage() {
   const [quotaOf, setQuotaOf] = useState<AdminUserDto | null>(null);
   const [memoryOf, setMemoryOf] = useState<AdminUserDto | null>(null);
   const [renaming, setRenaming] = useState<AdminUserDto | null>(null);
+  const [modelsOfId, setModelsOfId] = useState<number | null>(null);
+  const modelsQuery = useQuery({
+    ...adminModelsQuery,
+    enabled: modelsOfId !== null || (users.data?.some(hasOwnModel) ?? false),
+  });
+  // A failed refresh keeps the old list, which no longer proves anything.
+  const models = modelsQuery.isError ? undefined : modelsQuery.data;
 
   async function invite(address: string) {
     setPending(true);
@@ -140,6 +155,7 @@ export function AdminUsersPage() {
         {users.data?.map((user) => {
           const isMe = user.id === me?.id;
           const name = user.name ?? personNameOf(user.email);
+          const modelGone = PERSONAL_MODEL_ROLES.some((role) => isChoiceUnavailable(user, role, models));
           return (
             <li key={user.id} className='hover:bg-muted/60 flex items-center gap-3 px-4 py-3'>
               <Avatar className='size-10'>
@@ -153,6 +169,11 @@ export function AdminUsersPage() {
                   {isMe && <span className='text-muted-foreground text-sm'>({t('admin.you')})</span>}
                   {user.role === 'admin' && <Badge>{t('admin.adminBadge')}</Badge>}
                   {user.ownKey && <Badge variant='outline'>{t('admin.ownKeyBadge')}</Badge>}
+                  {hasOwnModel(user) && (
+                    <Badge variant={modelGone ? 'destructive' : 'outline'}>
+                      {modelGone ? t('admin.modelGoneBadge') : t('admin.ownModelBadge')}
+                    </Badge>
+                  )}
                   <Badge variant={STATUS_VARIANT[user.status]}>{t(`admin.status.${user.status}`)}</Badge>
                 </div>
                 <span className='text-muted-foreground truncate text-sm'>{user.email}</span>
@@ -177,6 +198,10 @@ export function AdminUsersPage() {
                   <DropdownMenuItem onSelect={() => setRenaming(user)}>
                     <Pencil />
                     {t('admin.rename')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setModelsOfId(user.id)}>
+                    <Cpu />
+                    {t('admin.chooseModels')}
                   </DropdownMenuItem>
                   {!isMe && (
                     <DropdownMenuItem onSelect={() => setMemoryOf(user)}>
@@ -227,6 +252,11 @@ export function AdminUsersPage() {
       <QuotaDialog user={quotaOf} onClose={() => setQuotaOf(null)} />
       <MemoryDialog user={memoryOf} onClose={() => setMemoryOf(null)} />
       <RenameDialog user={renaming} onClose={() => setRenaming(null)} />
+      <PersonModelsDialog
+        user={users.data?.find((user) => user.id === modelsOfId) ?? null}
+        models={models}
+        onClose={() => setModelsOfId(null)}
+      />
     </div>
   );
 }

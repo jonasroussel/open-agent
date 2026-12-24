@@ -249,7 +249,7 @@ export const fr: Translation = {
     title: 'Réglages',
     models: 'Modèles',
     modelsDescription:
-      'Le modèle OpenRouter utilisé pour chaque type d’appel. Un changement compte dès le message suivant, pour tout le monde.',
+      'Le modèle OpenRouter utilisé pour chaque type d’appel. Un changement compte dès le message suivant, pour tous ceux qui n’ont pas de modèle choisi pour eux.',
     role: {
       fast: 'Réponses courantes',
       reasoning: 'Réponses avec réflexion',
@@ -400,6 +400,8 @@ export const fr: Translation = {
     },
     adminBadge: 'Admin',
     ownKeyBadge: 'Sa propre clé',
+    ownModelBadge: 'Modèle choisi',
+    modelGoneBadge: 'Modèle indisponible',
     you: 'Vous',
     lastSignIn: 'Dernière connexion : {{date}}',
     neverSignedIn: 'Jamais connecté',
@@ -426,6 +428,15 @@ export const fr: Translation = {
     quotaTitle: 'Quota mensuel de {{email}}',
     quotaDescription: 'En dollars par mois. Le changement compte tout de suite, pour ce mois-ci aussi.',
     quotaLabel: 'Quota en $',
+    chooseModels: 'Choisir ses modèles',
+    modelsTitle: 'Modèles de {{email}}',
+    modelsDescription:
+      'Les modèles qui répondent à cette personne. Un changement ne concerne qu’elle et compte dès son prochain message.',
+    modelsOwnKey: 'Cette personne paie ces modèles avec sa propre clé OpenRouter.',
+    followsGeneral: 'Suit le réglage général',
+    backToGeneral: 'Revenir au réglage général',
+    backToModels: 'Retour',
+    modelGone: 'Ce modèle n’est plus disponible pour ces réponses. Le réglage général est utilisé à sa place.',
     save: 'Enregistrer',
   },
   errors: {
